@@ -267,7 +267,12 @@ export const ProjectsModule: React.FC = () => {
         <div className="grid grid-cols-1 gap-4">
           {filteredProjects.map((project) => {
             const client = project.client_id ? clientMap.get(project.client_id) : null;
-            const projectTasks = tasks.filter((t) => t.project_id === project.id);
+            const projectTasks = tasks
+              .filter((t) => t.project_id === project.id)
+              .sort(
+                (a, b) =>
+                  Number(a.status === 'completed') - Number(b.status === 'completed')
+              );
             const completedProjectTasks = projectTasks.filter(
               (t) => t.status === 'completed'
             ).length;
