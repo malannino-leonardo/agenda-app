@@ -62,6 +62,8 @@ export interface Translations {
     priorityMedium: string;
     priorityHigh: string;
     itemsCount: string;
+    select: string;
+    doneSelecting: string;
   };
   projects: {
     title: string;
@@ -114,24 +116,11 @@ export interface Translations {
     boardEmpty: string;
     moveTo: string;
     showTasks: string;
+    add: string;
   };
   freelance: {
     title: string;
     projects: string;
-    newProject: string;
-    editProject: string;
-    budget: string;
-    quotedPrice: string;
-    invoicedAmount: string;
-    deadline: string;
-    selectClient: string;
-    noProjects: string;
-    activeProjects: string;
-    completedProjects: string;
-    totalEarned: string;
-    pendingInvoice: string;
-    viewProjects: string;
-    projectTasks: string;
   };
   clients: {
     title: string;

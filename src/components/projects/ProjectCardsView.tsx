@@ -29,7 +29,7 @@ export const ClientLabel: React.FC<{ entry: ProjectEntry; showCompany?: boolean 
       <Building2 className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
       <span className="truncate">{client.name}</span>
       {showCompany && client.company && (
-        <span className="text-zinc-500 font-normal truncate">({client.company})</span>
+        <span className="hidden sm:inline text-zinc-500 font-normal truncate">({client.company})</span>
       )}
     </span>
   );
@@ -57,14 +57,14 @@ export const RowActions: React.FC<{ entry: ProjectEntry; onEdit: ProjectViewProp
 }) => {
   const { t } = useTranslation();
   return (
-    <div className="flex items-center gap-1 shrink-0">
+    <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
       <button
         type="button"
         onClick={(e) => {
           e.stopPropagation();
           onEdit(entry.project);
         }}
-        className="p-1.5 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 rounded transition-colors"
+        className="p-2.5 sm:p-1.5 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 rounded transition-colors"
         title={t.projects.editProject}
         aria-label={t.projects.editProject}
       >
@@ -76,7 +76,7 @@ export const RowActions: React.FC<{ entry: ProjectEntry; onEdit: ProjectViewProp
           e.stopPropagation();
           onDelete(entry.project);
         }}
-        className="p-1.5 text-zinc-500 hover:text-rose-400 hover:bg-rose-950/30 rounded transition-colors"
+        className="p-2.5 sm:p-1.5 text-zinc-500 hover:text-rose-400 hover:bg-rose-950/30 rounded transition-colors"
         title={t.projects.deleteProject}
         aria-label={t.projects.deleteProject}
       >
@@ -96,11 +96,11 @@ const ProjectCard: React.FC<{
   const { project, tasks, doneCount, progress } = entry;
 
   return (
-    <div className="bg-zinc-900/70 border border-zinc-800 hover:border-indigo-500/40 rounded-xl p-5 sm:p-6 space-y-4 card-hover shadow-sm group flex flex-col">
-      <div className="flex items-start justify-between gap-3">
-        <div className="space-y-2 min-w-0">
+    <div className="bg-zinc-900/70 border border-zinc-800 hover:border-indigo-500/40 rounded-xl p-4 sm:p-6 space-y-3 sm:space-y-4 card-hover shadow-sm group flex flex-col">
+      <div className="flex items-start justify-between gap-2 sm:gap-3">
+        <div className="space-y-2 min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h2 className="text-base font-medium text-zinc-100 group-hover:text-white transition-colors tracking-tight break-words min-w-0">
+            <h2 className="text-base font-medium text-zinc-100 group-hover:text-white transition-colors tracking-tight line-clamp-2 sm:line-clamp-1 break-words min-w-0">
               {project.title}
             </h2>
             <StatusIndicator status={project.status} tp={tp} />
@@ -142,7 +142,7 @@ const ProjectCard: React.FC<{
             type="button"
             onClick={onToggle}
             aria-expanded={expanded}
-            className="text-xs font-mono text-indigo-400 hover:text-indigo-300 flex items-center gap-1 transition-colors py-1"
+            className="text-xs font-mono text-indigo-400 hover:text-indigo-300 flex items-center gap-1 transition-colors min-h-[36px] sm:min-h-0 -my-2 sm:my-0 pl-3 sm:pl-0"
           >
             <span>
               {tasks.length === 0 ? tp.noTasks : fillTemplate(tp.tasksDone, { done: doneCount, total: tasks.length })}

@@ -40,17 +40,17 @@ export const ProjectTasksPanel: React.FC<ProjectTasksPanelProps> = ({ projectId,
             return (
               <div
                 key={task.id}
-                className={`flex items-center justify-between p-2 rounded text-xs font-mono transition-all group/task ${
+                className={`flex items-center justify-between gap-2 p-1 sm:p-2 rounded text-xs font-mono transition-all group/task ${
                   isDone
                     ? 'bg-zinc-950/40 border border-zinc-800/60 opacity-60'
                     : 'bg-zinc-950/70 border border-zinc-800 hover:border-zinc-600 hover:bg-zinc-900/60'
                 }`}
               >
-                <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
                   <button
                     type="button"
                     onClick={() => toggleTaskCompletion(task.id)}
-                    className="text-zinc-500 hover:text-emerald-400 transition-colors shrink-0"
+                    className="p-1.5 sm:p-0 text-zinc-500 hover:text-emerald-400 transition-colors shrink-0"
                     aria-label={isDone ? t.tasks.markAsIncomplete : t.tasks.quickComplete}
                   >
                     {isDone ? <CheckCircle2 className="w-4 h-4 text-emerald-400" /> : <Circle className="w-4 h-4" />}
@@ -70,8 +70,9 @@ export const ProjectTasksPanel: React.FC<ProjectTasksPanelProps> = ({ projectId,
                   <button
                     type="button"
                     onClick={() => onEditTask(task)}
-                    className="p-1 text-zinc-500 hover:text-zinc-200 opacity-60 group-hover/task:opacity-100 rounded transition-opacity"
+                    className="p-2 sm:p-1 text-zinc-500 hover:text-zinc-200 sm:opacity-60 group-hover/task:opacity-100 rounded transition-opacity"
                     title={t.common.edit}
+                    aria-label={t.common.edit}
                   >
                     <Pencil className="w-3 h-3" />
                   </button>
@@ -87,6 +88,7 @@ export const ProjectTasksPanel: React.FC<ProjectTasksPanelProps> = ({ projectId,
       <div className="flex items-center gap-2 pt-1">
         <input
           type="text"
+          enterKeyHint="done"
           value={title}
           maxLength={500}
           onChange={(e) => setTitle(e.target.value)}
@@ -97,12 +99,12 @@ export const ProjectTasksPanel: React.FC<ProjectTasksPanelProps> = ({ projectId,
             }
           }}
           placeholder={tp.addTaskToProject}
-          className="flex-1 min-w-0 px-3 py-1.5 text-xs font-mono bg-zinc-950 border border-zinc-800 rounded text-zinc-100 placeholder-zinc-600 focus:border-indigo-500/80 transition-colors"
+          className="flex-1 min-w-0 px-3 py-2.5 sm:py-1.5 text-xs font-mono bg-zinc-950 border border-zinc-800 rounded text-zinc-100 placeholder-zinc-600 focus:border-indigo-500/80 transition-colors"
         />
         <button
           type="button"
           onClick={handleAdd}
-          className="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-mono rounded transition-colors shrink-0"
+          className="px-3 py-2.5 sm:py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-mono rounded transition-colors shrink-0"
         >
           {t.common.add}
         </button>

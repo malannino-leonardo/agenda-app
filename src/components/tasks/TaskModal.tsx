@@ -183,14 +183,14 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm animate-modal-backdrop"
+      className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-sm animate-modal-backdrop"
       onClick={onClose}
     >
       <div
         role="dialog"
         aria-modal="true"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg max-h-[92vh] flex flex-col bg-zinc-950 border border-zinc-800 rounded-lg shadow-2xl overflow-hidden animate-modal-pop"
+        className="w-full max-w-lg max-h-[92dvh] flex flex-col bg-zinc-950 border border-zinc-800 border-b-0 sm:border-b rounded-t-xl rounded-b-none sm:rounded-lg shadow-2xl overflow-hidden animate-modal-pop"
       >
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-zinc-800 shrink-0">
@@ -206,7 +206,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 text-zinc-500 hover:text-zinc-200 hover:bg-zinc-800 rounded transition-colors"
+            className="p-2 -mr-1 sm:mr-0 sm:p-1.5 text-zinc-500 hover:text-zinc-200 hover:bg-zinc-800 rounded transition-colors"
             aria-label={t.common.close}
           >
             <X className="w-4 h-4" />
@@ -509,8 +509,8 @@ export const TaskModal: React.FC<TaskModalProps> = ({
             </p>
           )}
 
-          {/* Footer Actions */}
-          <div className="flex items-center justify-between gap-3 pt-3 border-t border-zinc-850">
+          {/* Footer Actions (stays visible while the form scrolls on small screens) */}
+          <div className="sticky -bottom-5 z-10 -mx-5 -mb-5 px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] sm:pb-5 bg-zinc-950 flex items-center justify-between gap-3 border-t border-zinc-850">
             <div>
               {taskToEdit && !readOnly && (
                 <button
