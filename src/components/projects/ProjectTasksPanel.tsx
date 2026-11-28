@@ -4,18 +4,13 @@ import { Task } from '../../types';
 import { useApp } from '../../context/AppContext';
 import { useTranslation } from '../../context/LanguageContext';
 import { ConfirmDialog } from '../common/ConfirmDialog';
+import { AutoGrowTextarea } from '../common/AutoGrowTextarea';
 
 interface ProjectTasksPanelProps {
   projectId: string;
   tasks: Task[];
   onEditTask: (task: Task) => void;
 }
-
-const autoGrow = (el: HTMLTextAreaElement | null, min = 28) => {
-  if (!el) return;
-  el.style.height = 'auto';
-  el.style.height = `${Math.max(min, Math.min(el.scrollHeight, 140))}px`;
-};
 
 /**
  * Expanded task drawer shared by the card and list views: select and bulk delete,
@@ -169,15 +164,10 @@ export const ProjectTasksPanel: React.FC<ProjectTasksPanelProps> = ({ projectId,
                       {isDone ? <CheckCircle2 className="w-4 h-4 text-emerald-400" /> : <Circle className="w-4 h-4" />}
                     </button>
                     {editingId === task.id ? (
-                      <textarea
+                      <AutoGrowTextarea
                         autoFocus
-                        rows={1}
                         value={editingValue}
-                        ref={(el) => autoGrow(el)}
-                        onChange={(e) => {
-                          setEditingValue(e.target.value);
-                          autoGrow(e.target);
-                        }}
+                        onChange={(e) => setEditingValue(e.target.value)}
                         onBlur={() => commitEditing(task)}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -190,7 +180,7 @@ export const ProjectTasksPanel: React.FC<ProjectTasksPanelProps> = ({ projectId,
                           }
                         }}
                         maxLength={500}
-                        className="flex-1 min-w-0 px-2 py-1 text-xs bg-zinc-900 border border-indigo-500/70 rounded text-zinc-100 resize-none leading-relaxed"
+                        className="flex-1 min-w-0 px-2 py-1 text-xs bg-zinc-900 border border-indigo-500/70 rounded text-zinc-100 leading-relaxed"
                       />
                     ) : (
                       <span
@@ -243,32 +233,26 @@ export const ProjectTasksPanel: React.FC<ProjectTasksPanelProps> = ({ projectId,
       )}
 
       {/* Quick-add: Enter adds, Shift+Enter starts a new line */}
-      <div className="flex items-stretch gap-2 pt-1">
-        <textarea
-          rows={1}
+      <div className="flex items-start gap-2 pt-1">
+        <AutoGrowTextarea
           enterKeyHint="done"
           value={title}
           maxLength={500}
-          onChange={(e) => {
-            setTitle(e.target.value);
-            autoGrow(e.target, 36);
-          }}
+          onChange={(e) => setTitle(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
               handleAdd();
-              requestAnimationFrame(() => autoGrow(e.target as HTMLTextAreaElement, 36));
             }
           }}
           placeholder={tp.addTaskToProject}
-          className="flex-1 min-w-0 px-3 py-2 text-xs font-mono bg-zinc-950 border border-zinc-800 rounded text-zinc-100 placeholder-zinc-600 focus:border-indigo-500/80 transition-colors resize-none leading-relaxed"
-          style={{ minHeight: '36px' }}
+          className="flex-1 min-w-0 px-3 py-2 text-xs font-mono bg-zinc-950 border border-zinc-800 rounded text-zinc-100 placeholder-zinc-600 focus:border-indigo-500/80 transition-colors leading-relaxed min-h-[36px]"
         />
         <button
           type="button"
           onClick={handleAdd}
           aria-label={t.common.add}
-          className="inline-flex items-center gap-1 px-3 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-mono rounded transition-colors shrink-0"
+          className="inline-flex items-center justify-center gap-1 h-9 px-3 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-mono rounded transition-colors shrink-0"
         >
           <Plus className="w-3.5 h-3.5 sm:hidden" />
           <span className="hidden sm:inline">{t.common.add}</span>

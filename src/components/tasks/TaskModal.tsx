@@ -6,6 +6,7 @@ import { useApp } from '../../context/AppContext';
 import { useTranslation } from '../../context/LanguageContext';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { formatDateKey, personName } from '../../lib/calendarUtils';
+import { AutoGrowTextarea } from '../common/AutoGrowTextarea';
 
 interface TaskModalProps {
   isOpen: boolean;
@@ -27,12 +28,6 @@ const formatDuration = (min: number) => {
   const h = Math.floor(min / 60);
   const m = min % 60;
   return m ? `${h}h ${m}m` : `${h}h`;
-};
-
-const autoGrow = (el: HTMLTextAreaElement | null) => {
-  if (!el) return;
-  el.style.height = 'auto';
-  el.style.height = `${Math.max(38, Math.min(el.scrollHeight, 160))}px`;
 };
 
 export const TaskModal: React.FC<TaskModalProps> = ({
@@ -262,17 +257,12 @@ export const TaskModal: React.FC<TaskModalProps> = ({
             <label className={label}>
               {t.cal.titleLabel} <span className="text-rose-400">*</span>
             </label>
-            <textarea
+            <AutoGrowTextarea
               required
-              rows={1}
               autoFocus={!readOnly}
               disabled={readOnly}
               value={title}
-              ref={autoGrow}
-              onChange={(e) => {
-                setTitle(e.target.value);
-                autoGrow(e.target);
-              }}
+              onChange={(e) => setTitle(e.target.value)}
               onKeyDown={(e) => {
                 // Enter saves, Shift+Enter adds a new line
                 if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -282,7 +272,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
               }}
               enterKeyHint="done"
               placeholder={t.tasks.taskTitlePlaceholder}
-              className={`${inputBase} text-sm resize-none leading-relaxed overflow-y-auto`}
+              className={`${inputBase} text-sm leading-relaxed`}
             />
             {!readOnly && <p className="mt-1 text-[10px] font-mono text-zinc-600 hidden sm:block">{t.flow.enterToSave}</p>}
           </div>
@@ -444,13 +434,13 @@ export const TaskModal: React.FC<TaskModalProps> = ({
           {/* Description */}
           <div>
             <label className={label}>{t.cal.descriptionLabel}</label>
-            <textarea
-              rows={3}
+            <AutoGrowTextarea
               disabled={readOnly}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder={t.tasks.taskDescPlaceholder}
-              className={`${inputBase} resize-none`}
+              className={`${inputBase} min-h-[4.5rem] leading-relaxed`}
+              maxHeight="30vh"
             />
           </div>
 

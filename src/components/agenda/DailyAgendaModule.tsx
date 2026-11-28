@@ -20,6 +20,7 @@ import { TimeGrid } from './TimeGrid';
 import { MonthGrid } from './MonthGrid';
 import { TaskCard } from './TaskCard';
 import { DayTaskList } from './DayTaskList';
+import { AutoGrowTextarea } from '../common/AutoGrowTextarea';
 import { MiniMonth } from './MiniMonth';
 import {
   DEFAULT_CALENDAR_COLOR,
@@ -296,8 +297,8 @@ export const DailyAgendaModule: React.FC = () => {
 
   const handleResize = (taskId: string, durationMinutes: number) => updateTask(taskId, { duration_minutes: durationMinutes });
 
-  const handleQuickCapture = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleQuickCapture = (e?: React.SyntheticEvent) => {
+    e?.preventDefault();
     let text = quickInput.trim();
     if (!text) return;
 
@@ -506,20 +507,28 @@ export const DailyAgendaModule: React.FC = () => {
 
           {/* Quick capture */}
           <form onSubmit={handleQuickCapture} className="relative max-w-2xl">
-            <input
-              type="text"
+            <AutoGrowTextarea
               value={quickInput}
               onChange={(e) => setQuickInput(e.target.value)}
+              onKeyDown={(e) => {
+                // Enter adds the task, Shift+Enter starts a new line
+                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  handleQuickCapture();
+                }
+              }}
+              enterKeyHint="done"
+              aria-label={t.agenda.quickCapture}
               placeholder={t.cal.quickCapturePlaceholder.replace(
                 '{date}',
                 currentDate.toLocaleDateString(locale, { day: 'numeric', month: 'short' })
               )}
-              className="w-full pl-4 pr-12 py-2.5 text-xs bg-zinc-900/60 border border-zinc-800 rounded-md text-zinc-100 placeholder-zinc-500 focus:border-zinc-500 transition-colors font-mono"
+              className="w-full pl-4 pr-12 py-2.5 text-xs leading-relaxed bg-zinc-900/60 border border-zinc-800 rounded-md text-zinc-100 placeholder-zinc-500 focus:border-zinc-500 transition-colors font-mono"
             />
             <button
               type="submit"
               disabled={!quickInput.trim()}
-              className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-xs font-mono bg-zinc-800 hover:bg-zinc-700 disabled:opacity-30 text-zinc-200 rounded transition-colors"
+              className="absolute right-2 top-5 -translate-y-1/2 p-1.5 text-xs font-mono bg-zinc-800 hover:bg-zinc-700 disabled:opacity-30 text-zinc-200 rounded transition-colors"
               aria-label={t.agenda.quickCapture}
             >
               <CornerDownLeft className="w-3.5 h-3.5" />

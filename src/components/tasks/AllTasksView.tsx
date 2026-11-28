@@ -20,6 +20,7 @@ import { QuickCompleteButton } from './QuickCompleteButton';
 import { InlineSelect, InlineOption } from './InlineSelect';
 import { TaskModal } from './TaskModal';
 import { ConfirmDialog } from '../common/ConfirmDialog';
+import { AutoGrowTextarea } from '../common/AutoGrowTextarea';
 import { buildTaskTree, priorityDotClass, taskDateKey } from '../../lib/calendarUtils';
 
 type StatusFilter = 'all' | TaskStatus;
@@ -53,11 +54,6 @@ const GRID_COLS =
   'md:grid-cols-[3.5rem_minmax(0,1fr)_8.5rem_7.5rem_11rem_9rem] lg:grid-cols-[3.5rem_minmax(0,1fr)_8.5rem_7.5rem_11rem_6.5rem_9rem]';
 const GRID = `md:grid ${GRID_COLS} md:items-center md:gap-2`;
 
-const autoGrow = (el: HTMLTextAreaElement | null) => {
-  if (!el) return;
-  el.style.height = 'auto';
-  el.style.height = `${Math.max(28, Math.min(el.scrollHeight, 120))}px`;
-};
 
 export const AllTasksView: React.FC = () => {
   const {
@@ -96,7 +92,7 @@ export const AllTasksView: React.FC = () => {
   const [modalOpen, setModalOpen] = useState(false);
   const [modalTask, setModalTask] = useState<Task | null>(null);
   const [modalParent, setModalParent] = useState<string | null>(null);
-  const editInputRef = useRef<HTMLInputElement>(null);
+  const editInputRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     if (editingId) editInputRef.current?.select();
@@ -228,7 +224,6 @@ export const AllTasksView: React.FC = () => {
       order_index: 0,
     });
     setQuickTitle('');
-    requestAnimationFrame(() => autoGrow(quickRef.current));
   };
 
   const addSubtask = (parent: Task) => {
@@ -336,16 +331,19 @@ export const AllTasksView: React.FC = () => {
               </button>
             )}
             {editingId === task.id ? (
-              <input
+              <AutoGrowTextarea
                 ref={editInputRef}
                 value={editingValue}
                 onChange={(e) => setEditingValue(e.target.value)}
                 onBlur={() => commitTitle(task)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter') commitTitle(task);
+                  if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                    e.preventDefault();
+                    commitTitle(task);
+                  }
                   if (e.key === 'Escape') setEditingId(null);
                 }}
-                className="flex-1 min-w-0 px-2 py-1 text-sm bg-zinc-900 border border-zinc-600 rounded text-zinc-100"
+                className="flex-1 min-w-0 px-2 py-1 text-sm leading-relaxed bg-zinc-900 border border-zinc-600 rounded text-zinc-100"
               />
             ) : (
               <button
@@ -466,18 +464,21 @@ export const AllTasksView: React.FC = () => {
             {subtaskFor === task.id && (
               <div className="flex items-center gap-2 pl-10 md:pl-12 pr-2 py-1.5 border-b border-zinc-800/80 bg-zinc-900/30">
                 <CornerDownRight className="w-3 h-3 text-zinc-600 shrink-0" />
-                <input
+                <AutoGrowTextarea
                   autoFocus
                   value={subtaskTitle}
                   onChange={(e) => setSubtaskTitle(e.target.value)}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter') addSubtask(task);
+                    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                      e.preventDefault();
+                      addSubtask(task);
+                    }
                     if (e.key === 'Escape') setSubtaskFor(null);
                   }}
                   onBlur={() => (subtaskTitle.trim() ? addSubtask(task) : setSubtaskFor(null))}
                   placeholder={t.cal.subtaskPlaceholder}
                   enterKeyHint="done"
-                  className="flex-1 min-w-0 px-2 py-2 md:py-1 text-xs bg-zinc-900 border border-zinc-700 rounded text-zinc-100 placeholder-zinc-500"
+                  className="flex-1 min-w-0 px-2 py-2 md:py-1 text-xs leading-relaxed bg-zinc-900 border border-zinc-700 rounded text-zinc-100 placeholder-zinc-500"
                 />
               </div>
             )}
@@ -644,14 +645,10 @@ export const AllTasksView: React.FC = () => {
           className="flex items-center gap-2.5 px-3 py-2 border-b border-zinc-800 bg-zinc-900/30"
         >
           <Plus className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-indigo-400 shrink-0" />
-          <textarea
+          <AutoGrowTextarea
             ref={quickRef}
-            rows={1}
             value={quickTitle}
-            onChange={(e) => {
-              setQuickTitle(e.target.value);
-              autoGrow(e.target);
-            }}
+            onChange={(e) => setQuickTitle(e.target.value)}
             onKeyDown={(e) => {
               // Enter adds the task, Shift+Enter adds a new line
               if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -662,8 +659,7 @@ export const AllTasksView: React.FC = () => {
             placeholder={t.cal.addTaskPlaceholder}
             aria-label={t.cal.addTaskPlaceholder}
             enterKeyHint="done"
-            className="flex-1 min-w-0 bg-transparent text-sm sm:text-xs text-zinc-100 placeholder-zinc-500 font-mono py-1.5 resize-none leading-relaxed overflow-y-auto border-0 focus:ring-0 outline-none"
-            style={{ minHeight: '28px' }}
+            className="bare-field flex-1 min-w-0 bg-transparent text-sm sm:text-xs text-zinc-100 placeholder-zinc-500 font-mono py-1.5 leading-relaxed border-0 focus:ring-0 outline-none"
           />
           {quickTitle.trim() && (
             <button
