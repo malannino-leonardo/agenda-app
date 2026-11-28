@@ -36,6 +36,7 @@ import {
   sanitizeCalendarPatch,
   isValidInviteToken,
   cleanEmail,
+  safeColor,
 } from '../lib/security';
 import { buildTaskTree } from '../lib/calendarUtils';
 import { useTaskReminders } from '../hooks/useTaskReminders';
@@ -136,7 +137,7 @@ const MUTATION_GRACE_MS = 6000;
 
 export const rememberPendingInvite = (token: string | null) => {
   try {
-    if (token) localStorage.setItem(INVITE_STORAGE_KEY, token);
+    if (token && isValidInviteToken(token)) localStorage.setItem(INVITE_STORAGE_KEY, token);
     else localStorage.removeItem(INVITE_STORAGE_KEY);
   } catch {
     // ignore storage errors
@@ -145,7 +146,9 @@ export const rememberPendingInvite = (token: string | null) => {
 
 const getRememberedInvite = (): string | null => {
   try {
-    return localStorage.getItem(INVITE_STORAGE_KEY);
+    // localStorage is user/extension writable: only hand back a well-formed token
+    const value = localStorage.getItem(INVITE_STORAGE_KEY);
+    return isValidInviteToken(value) ? value : null;
   } catch {
     return null;
   }
@@ -158,8 +161,16 @@ const parsePath = (
   const clean = path.replace(/^\/+|\/+$/g, '');
   const lower = clean.toLowerCase();
   if (lower === 'invite' || lower.startsWith('invite/')) {
-    const token = clean.split('/')[1] || null;
-    return { module: 'invite', inviteToken: token ? decodeURIComponent(token) : null };
+    const raw = clean.split('/')[1] || '';
+    let token: string | null = null;
+    try {
+      // decodeURIComponent throws on malformed escapes such as /invite/%E0
+      const decoded = decodeURIComponent(raw);
+      token = isValidInviteToken(decoded) ? decoded : null;
+    } catch {
+      token = null;
+    }
+    return { module: 'invite', inviteToken: token };
   }
   const mod = ((): NavigationModule => {
     if (lower === 'home') return 'home';
@@ -327,6 +338,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [setActiveModule]);
 
   const navigateToInvite = useCallback((token: string) => {
+    if (!isValidInviteToken(token)) return;
     setInviteToken(token);
     setActiveModuleState('invite');
     const target = `/invite/${encodeURIComponent(token)}`;
@@ -580,7 +592,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (calsRes.error) {
         console.warn('Notice loading calendars:', calsRes.error.message);
       } else if (calsRes.data) {
-        loadedCalendars = calsRes.data as RawCalendar[];
+        // Colours end up in style attributes: accept plain hex only, even from the database
+        loadedCalendars = (calsRes.data as RawCalendar[]).map((c) => ({ ...c, color: safeColor(c.color) }));
         const hasOwned = loadedCalendars.some((c) => c.user_id === user.id);
         let skipCalendars = false;
         if (!hasOwned) {
@@ -624,7 +637,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
 
       if (!invitesRes.error && Array.isArray(invitesRes.data)) {
-        setPendingInvites(invitesRes.data as PendingInvite[]);
+        setPendingInvites(
+          (invitesRes.data as PendingInvite[]).map((inv) => ({ ...inv, color: safeColor(inv.color) }))
+        );
       }
 
       // Names / emails of collaborators and task authors
@@ -1389,7 +1404,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     const { data, error } = await supabase.rpc('get_invite_info', { p_token: token });
     if (error) return { valid: false, reason: errorCode(error) };
-    return data as InviteInfo;
+    const info = (data || { valid: false, reason: 'invite_invalid' }) as InviteInfo;
+    return info.valid ? { ...info, color: safeColor(info.color) } : info;
   };
 
   const acceptInvite = async (token: string): Promise<string> => {

@@ -225,11 +225,14 @@ update public.profiles p
 create or replace function public.handle_new_user()
 returns trigger as $$
 begin
+    -- raw_user_meta_data is whatever the browser sent to signUp(): clamp it to the profile constraints
     insert into public.profiles (id, full_name, avatar_url, email)
     values (
         new.id,
-        coalesce(new.raw_user_meta_data->>'full_name', ''),
-        coalesce(new.raw_user_meta_data->>'avatar_url', ''),
+        left(regexp_replace(coalesce(new.raw_user_meta_data->>'full_name', ''), '[[:cntrl:]]', '', 'g'), 120),
+        case when coalesce(new.raw_user_meta_data->>'avatar_url', '') ~* '^https://'
+              and char_length(new.raw_user_meta_data->>'avatar_url') <= 2048
+             then new.raw_user_meta_data->>'avatar_url' else '' end,
         lower(new.email)
     )
     on conflict (id) do update set email = excluded.email;
@@ -464,6 +467,17 @@ create policy "Users can delete own or shared tasks"
 -- 12. INVITE RPCs
 -- ------------------------------------------------------------------------------
 
+-- The caller's e-mail, but only once it has been confirmed. Without this, anyone could sign up
+-- with someone else's address (if "Confirm email" were ever turned off) and pick up their invites.
+create or replace function public.jwt_confirmed_email()
+returns text
+language sql stable security definer set search_path = public as $$
+    select coalesce((
+        select lower(u.email) from auth.users u
+         where u.id = auth.uid() and u.email_confirmed_at is not null
+    ), '');
+$$;
+
 -- Owner creates an invite. p_email NULL => shareable link, otherwise restricted to that address.
 create or replace function public.create_calendar_invite(
     p_calendar uuid,
@@ -553,7 +567,7 @@ language plpgsql security definer set search_path = public as $$
 declare
     inv public.calendar_invites;
     cal public.calendars;
-    v_email text := lower(coalesce(auth.jwt() ->> 'email', ''));
+    v_email text := public.jwt_confirmed_email();
     v_existing text;
 begin
     if auth.uid() is null then raise exception 'not_authenticated'; end if;
@@ -568,7 +582,7 @@ begin
     select * into cal from public.calendars where id = inv.calendar_id;
     if cal.user_id = auth.uid() then return cal.id; end if;
 
-    if inv.email is not null and lower(inv.email) <> v_email then
+    if inv.email is not null and (v_email = '' or lower(inv.email) <> v_email) then
         raise exception 'invite_email_mismatch';
     end if;
 
@@ -612,7 +626,8 @@ language sql stable security definer set search_path = public as $$
       join public.calendars c on c.id = i.calendar_id
       left join public.profiles p on p.id = c.user_id
      where i.email is not null
-       and lower(i.email) = lower(coalesce(auth.jwt() ->> 'email', ''))
+       and lower(i.email) = public.jwt_confirmed_email()
+       and public.jwt_confirmed_email() <> ''
        and not i.revoked
        and (i.expires_at is null or i.expires_at > now())
      order by i.created_at desc;
@@ -620,11 +635,18 @@ $$;
 
 create or replace function public.decline_calendar_invite(p_token text)
 returns void
-language sql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public as $$
+declare
+    v_email text := public.jwt_confirmed_email();
+begin
+    if auth.uid() is null then raise exception 'not_authenticated'; end if;
+    perform public.rate_limit_hit('decline_invite:' || auth.uid()::text, 30, interval '1 minute');
+    if p_token is null or p_token !~ '^[A-Za-z0-9_-]{16,128}$' or v_email = '' then return; end if;
     delete from public.calendar_invites
      where token = p_token
        and email is not null
-       and lower(email) = lower(coalesce(auth.jwt() ->> 'email', ''));
+       and lower(email) = v_email;
+end;
 $$;
 
 grant execute on function public.get_invite_info(text) to anon, authenticated;
@@ -833,6 +855,19 @@ begin
         if new.parent_id is not null and new.parent_id = new.id then
             raise exception 'forbidden';
         end if;
+        -- A subtask may only hang under a task the caller can edit (stops attaching rows to other
+        -- people's tasks). A parent that does not exist yet is left to the foreign key.
+        if new.parent_id is not null
+           and (tg_op = 'INSERT' or new.parent_id is distinct from old.parent_id)
+           and exists (select 1 from public.tasks p where p.id = new.parent_id)
+           and not exists (
+               select 1 from public.tasks p
+                where p.id = new.parent_id
+                  and ((p.calendar_id is null and p.user_id = auth.uid())
+                       or (p.calendar_id is not null and public.can_edit_calendar(p.calendar_id)))
+           ) then
+            raise exception 'forbidden';
+        end if;
     end if;
     return new;
 end;
@@ -935,3 +970,69 @@ grant execute on function public.accept_calendar_invite(text) to authenticated;
 grant execute on function public.my_pending_invites() to authenticated;
 grant execute on function public.decline_calendar_invite(text) to authenticated;
 grant execute on function public.delete_user_account() to authenticated;
+
+
+-- ------------------------------------------------------------------------------
+-- 14. MORE HARDENING (idempotent; safe to re-run)
+--     a) server-side throttle on UPDATE / DELETE (inserts are already covered by 13a)
+--     b) membership rows cannot be re-pointed at another user or calendar
+-- ------------------------------------------------------------------------------
+
+-- 14a. One rate-limit hit per statement (not per row), so a bulk edit of 500 tasks
+--      with `.in('id', ...)` costs one hit. trigger arg: max statements per minute.
+create or replace function public.guard_write_rate()
+returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+    -- Service role, migrations and cascades started without a JWT are exempt
+    if auth.uid() is null then return null; end if;
+    perform public.rate_limit_hit(
+        'write:' || tg_table_name || ':' || auth.uid()::text,
+        tg_argv[0]::integer,
+        interval '1 minute'
+    );
+    return null;
+end;
+$$;
+
+do $$
+declare
+    t record;
+begin
+    for t in
+        select * from (values
+            ('tasks', 300), ('clients', 120), ('projects', 120), ('calendars', 120),
+            ('calendar_members', 60), ('calendar_invites', 60), ('profiles', 30)
+        ) as v(tbl, per_minute)
+    loop
+        execute format('drop trigger if exists guard_%s_write_rate on public.%I', t.tbl, t.tbl);
+        execute format(
+            'create trigger guard_%s_write_rate before update or delete on public.%I
+                 for each statement execute function public.guard_write_rate(%s)',
+            t.tbl, t.tbl, t.per_minute
+        );
+    end loop;
+end $$;
+
+-- 14b. The owner may change a member's permission, nothing else. Without this an owner could
+--      rewrite user_id to any account and make that person's profile (name, e-mail) readable.
+create or replace function public.protect_membership()
+returns trigger
+language plpgsql set search_path = public as $$
+begin
+    if new.calendar_id is distinct from old.calendar_id or new.user_id is distinct from old.user_id then
+        raise exception 'forbidden';
+    end if;
+    new.created_at := old.created_at;
+    return new;
+end;
+$$;
+
+drop trigger if exists protect_calendar_members on public.calendar_members;
+create trigger protect_calendar_members before update on public.calendar_members
+    for each row execute function public.protect_membership();
+
+revoke execute on function
+    public.jwt_confirmed_email(), public.guard_write_rate(), public.protect_membership()
+from public, anon, authenticated;
+grant execute on function public.decline_calendar_invite(text) to authenticated;
