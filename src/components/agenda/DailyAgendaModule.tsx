@@ -19,6 +19,9 @@ import { CalendarSidebar } from './CalendarSidebar';
 import { TimeGrid } from './TimeGrid';
 import { MonthGrid } from './MonthGrid';
 import { TaskCard } from './TaskCard';
+import { DayTaskList } from './DayTaskList';
+import { AutoGrowTextarea } from '../common/AutoGrowTextarea';
+import { MiniMonth } from './MiniMonth';
 import {
   DEFAULT_CALENDAR_COLOR,
   formatDateKey,
@@ -215,6 +218,29 @@ export const DailyAgendaModule: React.FC = () => {
     return currentDate.toLocaleDateString(locale, { month: 'long', year: 'numeric' });
   }, [viewMode, currentDate, weekDays, locale]);
 
+  // Two-line toolbar heading: the main period on top, the precise range below
+  const { headerTitle, headerSubtitle } = useMemo(() => {
+    if (viewMode === 'day') {
+      return {
+        headerTitle: currentDate.toLocaleDateString(locale, { weekday: 'long' }),
+        headerSubtitle: currentDate.toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' }),
+      };
+    }
+    if (viewMode === 'week') {
+      return {
+        headerTitle: weekDays[3].date.toLocaleDateString(locale, { month: 'long', year: 'numeric' }),
+        headerSubtitle: periodTitle,
+      };
+    }
+    return {
+      headerTitle: currentDate.toLocaleDateString(locale, { month: 'long' }),
+      headerSubtitle: String(currentDate.getFullYear()),
+    };
+  }, [viewMode, currentDate, weekDays, locale, periodTitle]);
+
+  const selectedDayTasks = allByDate.get(selectedDateKey) || [];
+  const now = new Date();
+
   // ---- navigation -----------------------------------------------------------
   const shift = useCallback(
     (direction: 1 | -1) => {
@@ -271,8 +297,8 @@ export const DailyAgendaModule: React.FC = () => {
 
   const handleResize = (taskId: string, durationMinutes: number) => updateTask(taskId, { duration_minutes: durationMinutes });
 
-  const handleQuickCapture = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleQuickCapture = (e?: React.SyntheticEvent) => {
+    e?.preventDefault();
     let text = quickInput.trim();
     if (!text) return;
 
@@ -394,23 +420,56 @@ export const DailyAgendaModule: React.FC = () => {
           )}
 
           {/* Toolbar */}
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            <div className="flex items-center gap-2 flex-wrap min-w-0">
+          <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+            <div className="flex min-w-0 items-center gap-3">
               <button
                 type="button"
                 onClick={() => setShowSidebar(!showSidebar)}
                 title={showSidebar ? t.cal.hideCalendarList : t.cal.showCalendarList}
                 aria-label={showSidebar ? t.cal.hideCalendarList : t.cal.showCalendarList}
-                className="p-2 rounded border border-zinc-800 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 transition-colors"
+                aria-pressed={showSidebar}
+                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border transition-colors ${
+                  showSidebar
+                    ? 'border-indigo-500/50 bg-indigo-950/40 text-indigo-300'
+                    : 'border-zinc-800 bg-zinc-900 text-zinc-300 hover:bg-zinc-800'
+                }`}
               >
-                {showSidebar ? <PanelLeftClose className="w-3.5 h-3.5" /> : <PanelLeftOpen className="w-3.5 h-3.5" />}
+                {showSidebar ? <PanelLeftClose className="w-4 h-4" /> : <PanelLeftOpen className="w-4 h-4" />}
               </button>
 
-              <div className="flex items-center bg-zinc-900 border border-zinc-800 rounded p-0.5 text-xs font-mono">
+              {/* Today tile */}
+              <div
+                className="hidden sm:flex w-12 shrink-0 flex-col overflow-hidden rounded-lg border border-zinc-800 bg-zinc-900 text-center"
+                aria-hidden="true"
+              >
+                <span className="bg-indigo-950/50 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-indigo-300">
+                  {now.toLocaleDateString(locale, { month: 'short' }).replace('.', '')}
+                </span>
+                <span className="py-1 text-lg font-bold leading-none text-zinc-100">{now.getDate()}</span>
+              </div>
+
+              <div className="min-w-0">
+                <h2 className="truncate text-base sm:text-lg font-semibold capitalize tracking-tight text-zinc-100">
+                  {headerTitle}
+                </h2>
+                <p className="truncate text-xs capitalize text-zinc-500 font-mono">{headerSubtitle}</p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setCurrentDate(new Date())}
+                className="min-h-[40px] xl:min-h-[32px] px-3 text-xs font-semibold uppercase tracking-wider rounded-full border border-zinc-800 bg-zinc-900 hover:bg-zinc-800 text-zinc-100 transition-colors"
+              >
+                {t.agenda.today}
+              </button>
+
+              <div className="flex items-center gap-0.5 rounded-full border border-zinc-800 bg-zinc-900 p-0.5">
                 <button
                   type="button"
                   onClick={() => shift(-1)}
-                  className="p-1.5 text-zinc-400 hover:text-zinc-100 rounded hover:bg-zinc-800 transition-colors"
+                  className="flex min-h-[38px] min-w-[40px] xl:min-h-[30px] xl:min-w-[30px] items-center justify-center rounded-full text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 transition-colors"
                   title={t.agenda.prev}
                   aria-label={t.agenda.prev}
                 >
@@ -418,15 +477,8 @@ export const DailyAgendaModule: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setCurrentDate(new Date())}
-                  className="px-2.5 py-1 text-zinc-300 hover:text-zinc-100 rounded hover:bg-zinc-800 transition-colors"
-                >
-                  {t.agenda.today}
-                </button>
-                <button
-                  type="button"
                   onClick={() => shift(1)}
-                  className="p-1.5 text-zinc-400 hover:text-zinc-100 rounded hover:bg-zinc-800 transition-colors"
+                  className="flex min-h-[38px] min-w-[40px] xl:min-h-[30px] xl:min-w-[30px] items-center justify-center rounded-full text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 transition-colors"
                   title={t.agenda.next}
                   aria-label={t.agenda.next}
                 >
@@ -434,22 +486,15 @@ export const DailyAgendaModule: React.FC = () => {
                 </button>
               </div>
 
-              <h2 className="text-sm sm:text-base font-semibold text-zinc-100 tracking-tight capitalize truncate">
-                {periodTitle}
-              </h2>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <div className="flex-1 lg:flex-none grid grid-cols-3 bg-zinc-900 border border-zinc-800 rounded p-0.5 text-xs font-mono">
+              <div className="flex-1 xl:flex-none grid grid-cols-3 rounded-full border border-zinc-800 bg-zinc-900 p-0.5 text-xs">
                 {(['day', 'week', 'month'] as CalendarViewMode[]).map((mode) => (
                   <button
                     key={mode}
                     type="button"
                     onClick={() => setViewMode(mode)}
-                    className={`px-3 py-1 rounded capitalize transition-colors ${
-                      viewMode === mode
-                        ? 'bg-zinc-800 text-zinc-100 font-semibold shadow-sm'
-                        : 'text-zinc-500 hover:text-zinc-300'
+                    aria-pressed={viewMode === mode}
+                    className={`min-h-[38px] xl:min-h-[30px] px-3 rounded-full font-semibold capitalize transition-colors ${
+                      viewMode === mode ? 'bg-indigo-600 text-white shadow-sm' : 'text-zinc-400 hover:text-zinc-100'
                     }`}
                   >
                     {t.agenda[`${mode}View` as 'dayView' | 'weekView' | 'monthView']}
@@ -457,33 +502,33 @@ export const DailyAgendaModule: React.FC = () => {
                 ))}
               </div>
 
-              <button
-                type="button"
-                onClick={() => openNewTask()}
-                className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-mono uppercase tracking-wider bg-zinc-100 hover:bg-zinc-300 text-zinc-950 font-semibold rounded transition-colors shrink-0"
-              >
-                <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-                <span className="hidden sm:inline">{t.tasks.newTask}</span>
-              </button>
             </div>
           </div>
 
           {/* Quick capture */}
           <form onSubmit={handleQuickCapture} className="relative max-w-2xl">
-            <input
-              type="text"
+            <AutoGrowTextarea
               value={quickInput}
               onChange={(e) => setQuickInput(e.target.value)}
+              onKeyDown={(e) => {
+                // Enter adds the task, Shift+Enter starts a new line
+                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  handleQuickCapture();
+                }
+              }}
+              enterKeyHint="done"
+              aria-label={t.agenda.quickCapture}
               placeholder={t.cal.quickCapturePlaceholder.replace(
                 '{date}',
                 currentDate.toLocaleDateString(locale, { day: 'numeric', month: 'short' })
               )}
-              className="w-full pl-4 pr-12 py-2.5 text-xs bg-zinc-900/60 border border-zinc-800 rounded-md text-zinc-100 placeholder-zinc-500 focus:border-zinc-500 transition-colors font-mono"
+              className="w-full pl-4 pr-12 py-2.5 text-xs leading-relaxed bg-zinc-900/60 border border-zinc-800 rounded-md text-zinc-100 placeholder-zinc-500 focus:border-zinc-500 transition-colors font-mono"
             />
             <button
               type="submit"
               disabled={!quickInput.trim()}
-              className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-xs font-mono bg-zinc-800 hover:bg-zinc-700 disabled:opacity-30 text-zinc-200 rounded transition-colors"
+              className="absolute right-2 top-5 -translate-y-1/2 p-1.5 text-xs font-mono bg-zinc-800 hover:bg-zinc-700 disabled:opacity-30 text-zinc-200 rounded transition-colors"
               aria-label={t.agenda.quickCapture}
             >
               <CornerDownLeft className="w-3.5 h-3.5" />
@@ -525,16 +570,21 @@ export const DailyAgendaModule: React.FC = () => {
                       key={dateKey}
                       type="button"
                       onClick={() => setCurrentDate(date)}
-                      className={`flex-1 min-w-[42px] py-2 px-1 rounded-lg flex flex-col items-center gap-1 border transition-all ${
-                        selected
-                          ? 'bg-zinc-800 border-indigo-500/60 text-zinc-100 shadow-sm'
-                          : 'bg-zinc-900/40 border-zinc-850 text-zinc-400 hover:text-zinc-200'
-                      }`}
+                      aria-pressed={selected}
+                      className="flex-1 min-w-[42px] min-h-[68px] py-1.5 flex flex-col items-center justify-center gap-1 rounded-lg transition-colors active:bg-zinc-900"
                     >
-                      <span className="text-[10px] font-mono uppercase">
-                        {date.toLocaleDateString(locale, { weekday: 'narrow' })}
+                      <span className="text-[10px] font-mono uppercase text-zinc-400">
+                        {date.toLocaleDateString(locale, { weekday: 'short' }).replace('.', '')}
                       </span>
-                      <span className={`text-xs font-mono font-bold ${isToday ? 'text-indigo-400' : ''}`}>
+                      <span
+                        className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold transition-colors ${
+                          selected
+                            ? 'bg-indigo-600 text-white'
+                            : isToday
+                            ? 'text-indigo-400 ring-1 ring-inset ring-indigo-500'
+                            : 'text-zinc-200'
+                        }`}
+                      >
                         {date.getDate()}
                       </span>
                       <span className={`w-1.5 h-1.5 rounded-full ${count > 0 ? 'bg-indigo-400' : 'bg-transparent'}`} />
@@ -542,16 +592,74 @@ export const DailyAgendaModule: React.FC = () => {
                   );
                 })}
               </div>
-              <TimeGrid
-                days={dayInfo}
-                timedByDate={timedByDate}
-                allDayByDate={allDayByDate}
-                {...gridCommon}
-              />
+              <div className="rounded-lg border border-zinc-800 bg-zinc-900/30">
+                <div className="flex items-center justify-between gap-3 px-3.5 py-3">
+                  <h3 className="min-w-0 truncate text-sm font-semibold capitalize text-zinc-100">
+                    {currentDate.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })}
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => openNewTask(selectedDateKey)}
+                    className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-900 px-3.5 text-xs font-semibold text-zinc-200 active:bg-zinc-800"
+                  >
+                    <Plus className="h-3.5 w-3.5 text-indigo-400" />
+                    {t.flow.addOnDay}
+                  </button>
+                </div>
+                <div className="px-2.5 pb-3">
+                  {selectedDayTasks.length === 0 ? (
+                    <p className="px-1 pb-3 pt-1 text-sm text-zinc-500">{t.flow.noTasksForDay}</p>
+                  ) : (
+                    <DayTaskList
+                      tasks={selectedDayTasks}
+                      locale={locale}
+                      colorFor={colorFor}
+                      canEdit={canEditTask}
+                      onOpen={openTask}
+                      onToggle={handleToggle}
+                    />
+                  )}
+                </div>
+              </div>
+            </div>
+          ) : viewMode === 'day' ? (
+            <div className="flex flex-col lg:flex-row lg:items-start gap-4">
+              <div className="flex-1 min-w-0">
+                <TimeGrid days={dayInfo} timedByDate={timedByDate} allDayByDate={allDayByDate} {...gridCommon} />
+              </div>
+              {/* Side panel: mini month + the day's agenda */}
+              <aside className="hidden lg:block w-64 shrink-0 space-y-3 lg:sticky lg:top-0">
+                <MiniMonth
+                  selected={currentDate}
+                  todayKey={todayKey}
+                  locale={locale}
+                  hasTasks={(key) => (allByDate.get(key)?.length || 0) > 0}
+                  onSelect={setCurrentDate}
+                />
+                <div className="rounded-lg border border-zinc-800 bg-zinc-900/40 p-3">
+                  <div className="mb-2 flex items-center justify-between">
+                    <h3 className="text-xs font-semibold text-zinc-100">{t.flow.tasksOfDay}</h3>
+                    <span className="text-[11px] font-mono text-zinc-500">{selectedDayTasks.length}</span>
+                  </div>
+                  {selectedDayTasks.length === 0 ? (
+                    <p className="text-xs text-zinc-500">{t.flow.noTasksForDay}</p>
+                  ) : (
+                    <DayTaskList
+                      variant="compact"
+                      tasks={selectedDayTasks}
+                      locale={locale}
+                      colorFor={colorFor}
+                      canEdit={canEditTask}
+                      onOpen={openTask}
+                      onToggle={handleToggle}
+                    />
+                  )}
+                </div>
+              </aside>
             </div>
           ) : (
             <TimeGrid
-              days={viewMode === 'day' ? dayInfo : weekDays}
+              days={weekDays}
               timedByDate={timedByDate}
               allDayByDate={allDayByDate}
               onSelectDay={(date) => {
@@ -608,6 +716,19 @@ export const DailyAgendaModule: React.FC = () => {
           )}
         </div>
       </div>
+
+      {/* Floating new-task button on phones, above the bottom navigation */}
+      {createPortal(
+        <button
+          type="button"
+          onClick={() => openNewTask()}
+          aria-label={t.tasks.newTask}
+          className="sm:hidden fixed right-4 bottom-[max(5.5rem,calc(env(safe-area-inset-bottom,0px)+5rem))] z-30 inline-flex h-14 w-14 items-center justify-center rounded-full bg-indigo-600 text-white shadow-[0_8px_24px_rgba(0,0,0,0.45)] active:scale-95 transition-transform"
+        >
+          <Plus className="h-6 w-6 stroke-[2.5]" />
+        </button>,
+        document.body
+      )}
 
       {/* Month "+N more" day sheet */}
       {overflowDate &&

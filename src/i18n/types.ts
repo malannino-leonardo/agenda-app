@@ -393,4 +393,27 @@ export interface Translations {
     collapse: string;
     expand: string;
   };
+  flow: {
+    newTaskSubtitle: string;
+    newSubtaskSubtitle: string;
+    editTaskSubtitle: string;
+    enterToSave: string;
+    quickToday: string;
+    quickTomorrow: string;
+    quickNextWeek: string;
+    removeDate: string;
+    saveChanges: string;
+    createTask: string;
+    createSubtask: string;
+    colCreated: string;
+    createdOn: string;
+    sortBy: string;
+    send: string;
+    addOnDay: string;
+    noTasksForDay: string;
+    tasksOfDay: string;
+    prevMonth: string;
+    nextMonth: string;
+    doubleClickToEdit: string;
+  };
 }

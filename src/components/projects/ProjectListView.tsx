@@ -9,13 +9,13 @@ import { ProjectViewProps, ProgressBar, STATUS_STYLES, statusLabel, formatMoney 
 export const ProjectListView: React.FC<ProjectViewProps> = ({ entries, onEdit, onDelete, onEditTask }) => {
   const { t } = useTranslation();
   const tp = t.projects;
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
 
   return (
     <div className="bg-zinc-900/70 border border-zinc-800 rounded-xl divide-y divide-zinc-800/80 overflow-hidden">
       {entries.map((entry) => {
         const { project, tasks, doneCount, progress } = entry;
-        const expanded = expandedId === project.id;
+        const expanded = Boolean(expandedIds[project.id]);
         const status = STATUS_STYLES[project.status];
         return (
           <div key={project.id} className="group">
@@ -77,7 +77,7 @@ export const ProjectListView: React.FC<ProjectViewProps> = ({ entries, onEdit, o
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  setExpandedId((prev) => (prev === project.id ? null : project.id));
+                  setExpandedIds((prev) => ({ ...prev, [project.id]: !prev[project.id] }));
                 }}
                 aria-expanded={expanded}
                 title={tp.showTasks}

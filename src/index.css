@@ -258,6 +258,14 @@ html.light textarea:focus {
   box-shadow: 0 0 0 1px #18181b !important;
 }
 
+/* Fields that sit inside a styled row (no box of their own) */
+html.light textarea.bare-field,
+html.light textarea.bare-field:focus {
+  background-color: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
 html.light input::placeholder,
 html.light textarea::placeholder {
   color: #71717a !important;

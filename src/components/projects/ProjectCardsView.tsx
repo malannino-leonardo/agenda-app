@@ -163,15 +163,15 @@ const ProjectCard: React.FC<{
 
 /** Detailed cards in a responsive grid: one column on phones, two on wide screens. */
 export const ProjectCardsView: React.FC<ProjectViewProps> = ({ entries, ...actions }) => {
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   return (
     <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
       {entries.map((entry) => (
         <ProjectCard
           key={entry.project.id}
           entry={entry}
-          expanded={expandedId === entry.project.id}
-          onToggle={() => setExpandedId((prev) => (prev === entry.project.id ? null : entry.project.id))}
+          expanded={Boolean(expandedIds[entry.project.id])}
+          onToggle={() => setExpandedIds((prev) => ({ ...prev, [entry.project.id]: !prev[entry.project.id] }))}
           {...actions}
         />
       ))}
