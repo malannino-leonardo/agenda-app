@@ -13,7 +13,7 @@ import {
 import { useApp } from '../../context/AppContext';
 import { useTranslation } from '../../context/LanguageContext';
 import { Client } from '../../types';
-import { ClientModal } from '../freelance/ClientModal';
+import { ClientModal } from './ClientModal';
 
 export const ClientsModule: React.FC = () => {
   const { clients, projects, deleteClient } = useApp();
