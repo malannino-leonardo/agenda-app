@@ -49,7 +49,15 @@ const readSort = (): { field: SortField; dir: SortDir } | null => {
   return null;
 };
 
-const GRID = 'md:grid md:grid-cols-[3.5rem_minmax(0,1fr)_8.5rem_7.5rem_11rem_9rem] md:items-center md:gap-2';
+const GRID_COLS =
+  'md:grid-cols-[3.5rem_minmax(0,1fr)_8.5rem_7.5rem_11rem_9rem] lg:grid-cols-[3.5rem_minmax(0,1fr)_8.5rem_7.5rem_11rem_6.5rem_9rem]';
+const GRID = `md:grid ${GRID_COLS} md:items-center md:gap-2`;
+
+const autoGrow = (el: HTMLTextAreaElement | null) => {
+  if (!el) return;
+  el.style.height = 'auto';
+  el.style.height = `${Math.max(28, Math.min(el.scrollHeight, 120))}px`;
+};
 
 export const AllTasksView: React.FC = () => {
   const {
@@ -63,9 +71,11 @@ export const AllTasksView: React.FC = () => {
     toggleTaskCompletion,
     bulkUpdateTasks,
     bulkDeleteTasks,
+    deleteTask,
     canEditTask,
   } = useApp();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
+  const locale = language === 'it' ? 'it-IT' : 'en-US';
 
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [scopeFilter, setScopeFilter] = useState<TaskScope | 'all'>('all');
@@ -79,6 +89,8 @@ export const AllTasksView: React.FC = () => {
   const [subtaskFor, setSubtaskFor] = useState<string | null>(null);
   const [subtaskTitle, setSubtaskTitle] = useState('');
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
+  const [taskToDelete, setTaskToDelete] = useState<Task | null>(null);
+  const quickRef = useRef<HTMLTextAreaElement>(null);
   // Phones hide the row checkboxes until the user taps "Select", so each row has one checkbox (complete)
   const [selectMode, setSelectMode] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
@@ -200,8 +212,8 @@ export const AllTasksView: React.FC = () => {
     { value: 'low', label: t.tasks.priorityLow, dotClass: priorityDotClass('low') },
   ];
 
-  const quickAdd = (e: React.FormEvent) => {
-    e.preventDefault();
+  const quickAdd = (e?: React.SyntheticEvent) => {
+    e?.preventDefault();
     const title = quickTitle.trim();
     if (!title) return;
     const calId = calendarFilter !== 'all' && calendarFilter !== 'none'
@@ -216,6 +228,7 @@ export const AllTasksView: React.FC = () => {
       order_index: 0,
     });
     setQuickTitle('');
+    requestAnimationFrame(() => autoGrow(quickRef.current));
   };
 
   const addSubtask = (parent: Task) => {
@@ -387,6 +400,14 @@ export const AllTasksView: React.FC = () => {
               />
               {task.due_time && <span className="text-[10px] font-mono text-zinc-500">{task.due_time}</span>}
             </div>
+            <div
+              className="hidden lg:block px-1.5 text-[11px] font-mono text-zinc-500 whitespace-nowrap"
+              title={task.created_at ? t.flow.createdOn.replace('{date}', new Date(task.created_at).toLocaleString(locale)) : undefined}
+            >
+              {task.created_at
+                ? new Date(task.created_at).toLocaleDateString(locale, { day: 'numeric', month: 'short' })
+                : '—'}
+            </div>
             <div className="min-w-0 flex items-center gap-1.5 px-1.5 text-[11px] font-mono text-zinc-400 truncate">
               {cal ? (
                 <>
@@ -425,6 +446,17 @@ export const AllTasksView: React.FC = () => {
             >
               <Pencil className="w-3.5 h-3.5" />
             </button>
+            {editable && (
+              <button
+                type="button"
+                onClick={() => setTaskToDelete(task)}
+                className="p-2 md:p-1.5 text-zinc-500 hover:text-rose-400 hover:bg-zinc-800 rounded"
+                title={t.common.delete}
+                aria-label={t.common.delete}
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
         </div>
 
@@ -556,23 +588,40 @@ export const AllTasksView: React.FC = () => {
         </div>
       </div>
 
-      {/* Quick add */}
-      <form onSubmit={quickAdd} className="relative">
-        <Plus className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
-        <input
-          value={quickTitle}
-          onChange={(e) => setQuickTitle(e.target.value)}
-          placeholder={t.cal.addTaskPlaceholder}
-          aria-label={t.cal.addTaskPlaceholder}
-          enterKeyHint="done"
-          className="w-full pl-9 pr-3 py-3 sm:py-2.5 text-xs bg-zinc-900/60 border border-zinc-800 rounded-md text-zinc-100 placeholder-zinc-500 focus:border-zinc-500 transition-colors font-mono"
-        />
-      </form>
+      {/* Sort controls on phones (the table header is hidden there) */}
+      <div className="md:hidden flex items-center gap-2 text-[11px] font-mono -mt-1">
+        <span className="text-[10px] uppercase tracking-wider text-zinc-500 shrink-0">{t.flow.sortBy}:</span>
+        <div className="no-scrollbar flex items-center gap-1 overflow-x-auto">
+          {(
+            [
+              ['status', t.common.status],
+              ['priority', t.common.priority],
+              ['due', t.common.dueDate],
+              ['created', t.flow.colCreated],
+            ] as [SortField, string][]
+          ).map(([field, text]) => (
+            <button
+              key={field}
+              type="button"
+              onClick={() => cycleSort(field)}
+              aria-pressed={sort?.field === field}
+              className={`shrink-0 min-h-[36px] px-2.5 rounded border flex items-center gap-1 whitespace-nowrap transition-colors ${
+                sort?.field === field
+                  ? 'bg-indigo-950/40 border-indigo-500/60 text-indigo-300 font-semibold'
+                  : 'bg-zinc-900 border-zinc-800 text-zinc-400'
+              }`}
+            >
+              {text}
+              {sort?.field === field && (sort.dir === 'asc' ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />)}
+            </button>
+          ))}
+        </div>
+      </div>
 
       {/* Table */}
       <div className="border border-zinc-800 rounded-lg overflow-hidden cal-surface">
         <div
-          className={`hidden md:grid md:grid-cols-[3.5rem_minmax(0,1fr)_8.5rem_7.5rem_11rem_9rem] md:items-center md:gap-2 px-2 py-2 border-b border-zinc-800 bg-zinc-900/60 text-[10px] font-mono uppercase tracking-widest text-zinc-500`}
+          className={`hidden md:grid ${GRID_COLS} md:items-center md:gap-2 px-2 py-2 border-b border-zinc-800 bg-zinc-900/60 text-[10px] font-mono uppercase tracking-widest text-zinc-500`}
         >
           <input
             type="checkbox"
@@ -585,8 +634,46 @@ export const AllTasksView: React.FC = () => {
           {headerCell('status', t.common.status)}
           {headerCell('priority', t.common.priority)}
           {headerCell('due', t.common.dueDate)}
+          <span className="hidden lg:inline-flex">{headerCell('created', t.flow.colCreated)}</span>
           <span>{t.cal.calendar}</span>
         </div>
+
+        {/* Quick add: first row of the table */}
+        <form
+          onSubmit={quickAdd}
+          className="flex items-center gap-2.5 px-3 py-2 border-b border-zinc-800 bg-zinc-900/30"
+        >
+          <Plus className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-indigo-400 shrink-0" />
+          <textarea
+            ref={quickRef}
+            rows={1}
+            value={quickTitle}
+            onChange={(e) => {
+              setQuickTitle(e.target.value);
+              autoGrow(e.target);
+            }}
+            onKeyDown={(e) => {
+              // Enter adds the task, Shift+Enter adds a new line
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                quickAdd();
+              }
+            }}
+            placeholder={t.cal.addTaskPlaceholder}
+            aria-label={t.cal.addTaskPlaceholder}
+            enterKeyHint="done"
+            className="flex-1 min-w-0 bg-transparent text-sm sm:text-xs text-zinc-100 placeholder-zinc-500 font-mono py-1.5 resize-none leading-relaxed overflow-y-auto border-0 focus:ring-0 outline-none"
+            style={{ minHeight: '28px' }}
+          />
+          {quickTitle.trim() && (
+            <button
+              type="submit"
+              className="min-h-[34px] sm:min-h-0 px-3 py-1.5 text-xs font-mono font-semibold rounded bg-indigo-600 hover:bg-indigo-500 text-white transition-colors shrink-0"
+            >
+              {t.flow.send}
+            </button>
+          )}
+        </form>
 
         {selectMode && rows.length > 0 && (
           <label className="md:hidden flex items-center gap-3 px-2 py-2.5 border-b border-zinc-800 bg-zinc-900/60 text-xs font-mono text-zinc-300 cursor-pointer">
@@ -668,6 +755,18 @@ export const AllTasksView: React.FC = () => {
           setSelected(new Set());
           setSelectMode(false);
           setConfirmBulkDelete(false);
+        }}
+      />
+
+      <ConfirmDialog
+        isOpen={Boolean(taskToDelete)}
+        title={t.common.delete}
+        message={t.cal.deleteTaskConfirm.replace('{title}', taskToDelete?.title || '')}
+        confirmLabel={t.common.delete}
+        onCancel={() => setTaskToDelete(null)}
+        onConfirm={() => {
+          if (taskToDelete) deleteTask(taskToDelete.id);
+          setTaskToDelete(null);
         }}
       />
 

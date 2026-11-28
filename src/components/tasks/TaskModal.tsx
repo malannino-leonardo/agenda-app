@@ -1,11 +1,11 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Calendar as CalendarIcon, Clock, Trash2, Lock, Bell, Hourglass, ChevronDown } from 'lucide-react';
+import { X, Calendar as CalendarIcon, Clock, Trash2, Lock, Bell, Hourglass, ChevronDown, Layers } from 'lucide-react';
 import { Task, TaskScope, TaskPriority, TaskStatus } from '../../types';
 import { useApp } from '../../context/AppContext';
 import { useTranslation } from '../../context/LanguageContext';
 import { ConfirmDialog } from '../common/ConfirmDialog';
-import { personName } from '../../lib/calendarUtils';
+import { formatDateKey, personName } from '../../lib/calendarUtils';
 
 interface TaskModalProps {
   isOpen: boolean;
@@ -27,6 +27,12 @@ const formatDuration = (min: number) => {
   const h = Math.floor(min / 60);
   const m = min % 60;
   return m ? `${h}h ${m}m` : `${h}h`;
+};
+
+const autoGrow = (el: HTMLTextAreaElement | null) => {
+  if (!el) return;
+  el.style.height = 'auto';
+  el.style.height = `${Math.max(38, Math.min(el.scrollHeight, 160))}px`;
 };
 
 export const TaskModal: React.FC<TaskModalProps> = ({
@@ -135,8 +141,22 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   const creator = taskToEdit?.user_id ? profiles[taskToEdit.user_id] : null;
   const currentCalendar = calendars.find((c) => c.id === effectiveCalendarId);
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const setDatePreset = (preset: 'today' | 'tomorrow' | 'nextWeek' | 'clear') => {
+    if (preset === 'clear') {
+      setDueDate('');
+      setDueTime('');
+      setDuration('');
+      setRemindBefore('');
+      return;
+    }
+    const d = new Date();
+    if (preset === 'tomorrow') d.setDate(d.getDate() + 1);
+    if (preset === 'nextWeek') d.setDate(d.getDate() + 7);
+    setDueDate(formatDateKey(d));
+  };
+
+  const handleSubmit = (e?: React.SyntheticEvent) => {
+    e?.preventDefault();
     if (!title.trim() || readOnly) return;
 
     const hasTime = Boolean(dueDate && dueTime);
@@ -167,6 +187,14 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     onClose();
   };
 
+  const modalSubtitle = taskToEdit
+    ? readOnly
+      ? t.cal.readOnlyTask
+      : t.flow.editTaskSubtitle
+    : parentId
+    ? t.flow.newSubtaskSubtitle
+    : t.flow.newTaskSubtitle;
+
   const modalTitle = taskToEdit
     ? readOnly
       ? t.cal.viewTask
@@ -194,14 +222,23 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       >
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-zinc-800 shrink-0">
-          <div className="flex items-center gap-2 min-w-0">
-            {currentCalendar && (
-              <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: currentCalendar.color }} />
-            )}
-            <h3 className="text-xs sm:text-sm font-semibold tracking-wide text-zinc-100 uppercase font-mono truncate">
-              {modalTitle}
-            </h3>
-            {readOnly && <Lock className="w-3.5 h-3.5 text-zinc-500 shrink-0" />}
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="relative w-9 h-9 rounded-lg bg-zinc-900 border border-zinc-800 flex items-center justify-center text-indigo-400 shrink-0">
+              {parentId ? <Layers className="w-4 h-4" /> : <CalendarIcon className="w-4 h-4" />}
+              {currentCalendar && (
+                <span
+                  className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full ring-2 ring-zinc-950"
+                  style={{ backgroundColor: currentCalendar.color }}
+                />
+              )}
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <h3 className="text-sm font-semibold tracking-tight text-zinc-100 truncate">{modalTitle}</h3>
+                {readOnly && <Lock className="w-3.5 h-3.5 text-zinc-500 shrink-0" />}
+              </div>
+              <p className="text-[11px] text-zinc-500 truncate">{modalSubtitle}</p>
+            </div>
           </div>
           <button
             type="button"
@@ -225,35 +262,66 @@ export const TaskModal: React.FC<TaskModalProps> = ({
             <label className={label}>
               {t.cal.titleLabel} <span className="text-rose-400">*</span>
             </label>
-            <input
-              type="text"
+            <textarea
               required
+              rows={1}
               autoFocus={!readOnly}
               disabled={readOnly}
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
+              ref={autoGrow}
+              onChange={(e) => {
+                setTitle(e.target.value);
+                autoGrow(e.target);
+              }}
+              onKeyDown={(e) => {
+                // Enter saves, Shift+Enter adds a new line
+                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  handleSubmit();
+                }
+              }}
+              enterKeyHint="done"
               placeholder={t.tasks.taskTitlePlaceholder}
-              className={inputBase}
+              className={`${inputBase} text-sm resize-none leading-relaxed overflow-y-auto`}
             />
+            {!readOnly && <p className="mt-1 text-[10px] font-mono text-zinc-600 hidden sm:block">{t.flow.enterToSave}</p>}
           </div>
 
           {/* Date / time block */}
           <div className="p-3 bg-zinc-900/40 border border-zinc-850 rounded-lg space-y-3">
-            <div className="text-[11px] font-mono uppercase text-zinc-400 tracking-wider flex items-center justify-between">
-              <span>{t.cal.dateTimeOptional}</span>
-              {(dueDate || dueTime) && !readOnly && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDueDate('');
-                    setDueTime('');
-                    setDuration('');
-                    setRemindBefore('');
-                  }}
-                  className="text-[10px] text-zinc-500 hover:text-zinc-300 underline lowercase"
-                >
-                  {t.cal.clearBoth}
-                </button>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5 text-[11px] font-mono uppercase text-zinc-300 tracking-wider">
+                <CalendarIcon className="w-3.5 h-3.5 text-indigo-400" />
+                {t.cal.dateTimeOptional}
+              </span>
+              {!readOnly && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      ['today', t.flow.quickToday],
+                      ['tomorrow', t.flow.quickTomorrow],
+                      ['nextWeek', t.flow.quickNextWeek],
+                    ] as const
+                  ).map(([preset, text]) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setDatePreset(preset)}
+                      className="min-h-[32px] sm:min-h-0 px-2.5 py-1 text-[11px] font-mono rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition-colors"
+                    >
+                      {text}
+                    </button>
+                  ))}
+                  {(dueDate || dueTime) && (
+                    <button
+                      type="button"
+                      onClick={() => setDatePreset('clear')}
+                      className="min-h-[32px] sm:min-h-0 px-2.5 py-1 text-[11px] font-mono rounded bg-rose-950/40 hover:bg-rose-950/70 text-rose-400 transition-colors"
+                    >
+                      {t.flow.removeDate}
+                    </button>
+                  )}
+                </div>
               )}
             </div>
 
@@ -310,6 +378,55 @@ export const TaskModal: React.FC<TaskModalProps> = ({
               <p className="text-[10px] font-mono text-zinc-500">{t.cal.allDayHint}</p>
             )}
 
+            {dueDate && dueTime && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-[11px] font-mono text-zinc-400 mb-1 flex items-center gap-1.5">
+                    <Hourglass className="w-3 h-3 text-zinc-500" />
+                    <span>{t.cal.duration}</span>
+                  </label>
+                  <select
+                    disabled={readOnly}
+                    value={duration}
+                    onChange={(e) => setDuration(e.target.value)}
+                    className={selectBase}
+                  >
+                    <option value="">{t.cal.defaultDuration}</option>
+                    {DURATIONS.map((d) => (
+                      <option key={d} value={d}>
+                        {formatDuration(d)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="text-[11px] font-mono text-zinc-400 mb-1 flex items-center gap-1.5">
+                    <Bell className="w-3 h-3 text-zinc-500" />
+                    <span>{t.cal.remindMe}</span>
+                  </label>
+                  <select
+                    disabled={readOnly}
+                    value={remindBefore}
+                    onChange={(e) => setRemindBefore(e.target.value)}
+                    className={selectBase}
+                  >
+                    <option value="">{t.cal.noReminder}</option>
+                    {REMINDERS.map((r) => (
+                      <option key={r} value={r}>
+                        {r === 0
+                          ? t.cal.atStart
+                          : r === 1440
+                          ? t.cal.dayBefore
+                          : r >= 60
+                          ? t.cal.hoursBefore.replace('{n}', String(r / 60))
+                          : t.cal.minutesBefore.replace('{n}', String(r))}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            )}
+
           </div>
 
           <button
@@ -324,54 +441,50 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 
           {showAdvanced && (
           <div className="space-y-4">
-          {dueDate && dueTime && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="text-[11px] font-mono text-zinc-400 mb-1 flex items-center gap-1.5">
-                  <Hourglass className="w-3 h-3 text-zinc-500" />
-                  <span>{t.cal.duration}</span>
-                </label>
-                <select
-                  disabled={readOnly}
-                  value={duration}
-                  onChange={(e) => setDuration(e.target.value)}
-                  className={selectBase}
-                >
-                  <option value="">{t.cal.defaultDuration}</option>
-                  {DURATIONS.map((d) => (
-                    <option key={d} value={d}>
-                      {formatDuration(d)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="text-[11px] font-mono text-zinc-400 mb-1 flex items-center gap-1.5">
-                  <Bell className="w-3 h-3 text-zinc-500" />
-                  <span>{t.cal.remindMe}</span>
-                </label>
-                <select
-                  disabled={readOnly}
-                  value={remindBefore}
-                  onChange={(e) => setRemindBefore(e.target.value)}
-                  className={selectBase}
-                >
-                  <option value="">{t.cal.noReminder}</option>
-                  {REMINDERS.map((r) => (
-                    <option key={r} value={r}>
-                      {r === 0
-                        ? t.cal.atStart
-                        : r === 1440
-                        ? t.cal.dayBefore
-                        : r >= 60
-                        ? t.cal.hoursBefore.replace('{n}', String(r / 60))
-                        : t.cal.minutesBefore.replace('{n}', String(r))}
-                    </option>
-                  ))}
-                </select>
-              </div>
+          {/* Description */}
+          <div>
+            <label className={label}>{t.cal.descriptionLabel}</label>
+            <textarea
+              rows={3}
+              disabled={readOnly}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder={t.tasks.taskDescPlaceholder}
+              className={`${inputBase} resize-none`}
+            />
+          </div>
+
+          {/* Scope & Project */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className={label}>{t.tasks.scopeLabel}</label>
+              <select
+                disabled={readOnly}
+                value={scope === 'projects' ? 'freelance' : scope}
+                onChange={(e) => setScope(e.target.value as TaskScope)}
+                className={selectBase}
+              >
+                <option value="agenda">{t.agenda.title}</option>
+                <option value="freelance">{t.freelance.title}</option>
+              </select>
             </div>
-          )}
+            <div>
+              <label className={label}>{t.freelance.projects}</label>
+              <select
+                disabled={readOnly || (scope !== 'freelance' && scope !== 'projects')}
+                value={projectId || ''}
+                onChange={(e) => setProjectId(e.target.value || null)}
+                className={selectBase}
+              >
+                <option value="">{t.tasks.none}</option>
+                {projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
 
           {/* Calendar */}
           <div>
@@ -438,51 +551,6 @@ export const TaskModal: React.FC<TaskModalProps> = ({
             </div>
           </div>
 
-          {/* Description */}
-          <div>
-            <label className={label}>{t.cal.descriptionLabel}</label>
-            <textarea
-              rows={3}
-              disabled={readOnly}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder={t.tasks.taskDescPlaceholder}
-              className={`${inputBase} resize-none`}
-            />
-          </div>
-
-          {/* Scope & Project */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className={label}>{t.tasks.scopeLabel}</label>
-              <select
-                disabled={readOnly}
-                value={scope === 'projects' ? 'freelance' : scope}
-                onChange={(e) => setScope(e.target.value as TaskScope)}
-                className={selectBase}
-              >
-                <option value="agenda">{t.agenda.title}</option>
-                <option value="freelance">{t.freelance.title}</option>
-              </select>
-            </div>
-            <div>
-              <label className={label}>{t.freelance.projects}</label>
-              <select
-                disabled={readOnly || (scope !== 'freelance' && scope !== 'projects')}
-                value={projectId || ''}
-                onChange={(e) => setProjectId(e.target.value || null)}
-                className={selectBase}
-              >
-                <option value="">{t.tasks.none}</option>
-                {projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.title}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
           {/* Parent task */}
           <div>
             <label className={label}>{t.tasks.parentTask}</label>
@@ -536,7 +604,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                   type="submit"
                   className="px-4 py-2 text-xs font-mono uppercase tracking-wider bg-zinc-100 hover:bg-zinc-300 text-zinc-950 font-semibold rounded transition-colors shadow-sm"
                 >
-                  {taskToEdit ? t.common.save : parentId ? t.tasks.newSubtask : t.tasks.newTask}
+                  {taskToEdit ? t.flow.saveChanges : parentId ? t.flow.createSubtask : t.flow.createTask}
                 </button>
               )}
             </div>
