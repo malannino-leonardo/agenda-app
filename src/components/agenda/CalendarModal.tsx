@@ -115,7 +115,7 @@ export const CalendarModal: React.FC<CalendarModalProps> = ({
                   key={c.hex}
                   type="button"
                   onClick={() => setColor(c.hex)}
-                  className={`w-7 h-7 rounded-full transition-transform flex items-center justify-center border ${
+                  className={`w-7 h-7 rounded-lg transition-transform flex items-center justify-center border ${
                     color === c.hex
                       ? 'scale-110 border-white ring-2 ring-zinc-700'
                       : 'border-transparent hover:scale-105'

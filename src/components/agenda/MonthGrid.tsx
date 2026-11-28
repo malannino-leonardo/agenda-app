@@ -111,7 +111,7 @@ export const MonthGrid: React.FC<MonthGridProps> = ({
                     e.stopPropagation();
                     onOpenDay(date);
                   }}
-                  className={`w-6 h-6 sm:w-7 sm:h-7 rounded-full flex items-center justify-center text-[11px] sm:text-xs font-semibold hover:bg-zinc-800 transition-colors ${
+                  className={`w-6 h-6 sm:w-7 sm:h-7 rounded-md flex items-center justify-center text-[11px] sm:text-xs font-semibold hover:bg-zinc-800 transition-colors ${
                     isToday ? 'bg-indigo-500 text-white hover:bg-indigo-400' : isCurrentMonth ? 'text-zinc-200' : 'text-zinc-600'
                   }`}
                   aria-label={date.toLocaleDateString(locale, { dateStyle: 'full' })}

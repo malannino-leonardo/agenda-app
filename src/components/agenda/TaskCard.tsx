@@ -17,6 +17,8 @@ interface TaskCardProps {
   creatorName?: string;
   style?: React.CSSProperties;
   durationMinutes?: number;
+  /** Bigger chip (unscheduled list): taller row and larger text. */
+  large?: boolean;
   onOpen: (task: Task) => void;
   onToggle: (task: Task) => void;
   onDragStart?: (task: Task, e: React.DragEvent) => void;
@@ -42,6 +44,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
   creatorName,
   style,
   durationMinutes,
+  large = false,
   onOpen,
   onToggle,
   onDragStart,
@@ -79,7 +82,11 @@ export const TaskCard: React.FC<TaskCardProps> = ({
       className={`group/card relative rounded-md border border-l-[3px] overflow-hidden text-zinc-100 transition-[filter,opacity] hover:brightness-125 focus:outline-none focus-visible:ring-1 focus-visible:ring-zinc-400 ${
         editable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'
       } ${dragging ? 'opacity-40' : ''} ${look.completed ? 'opacity-70' : ''} ${
-        variant === 'chip' ? 'flex items-center gap-1.5 px-1.5 py-0.5 text-[11px]' : 'p-1.5 text-xs'
+        variant === 'chip'
+          ? large
+            ? 'flex items-center gap-2.5 px-3 py-2.5 min-h-[44px] text-sm'
+            : 'flex items-center gap-1.5 px-1.5 py-0.5 text-[11px]'
+          : 'p-1.5 text-xs'
       }`}
     >
       {variant === 'chip' && (
@@ -88,14 +95,16 @@ export const TaskCard: React.FC<TaskCardProps> = ({
             isCompleted={look.completed}
             onToggle={() => onToggle(task)}
             disabled={!editable}
-            size="sm"
+            size={large ? 'md' : 'sm'}
           />
-          {task.due_time && <span className="font-mono text-[10px] text-zinc-400 shrink-0">{task.due_time}</span>}
+          {task.due_time && (
+            <span className={`font-mono text-zinc-400 shrink-0 ${large ? 'text-xs' : 'text-[10px]'}`}>{task.due_time}</span>
+          )}
           <span className={`truncate ${look.completed ? 'line-through text-zinc-400' : 'font-medium'}`}>
             {task.title}
           </span>
           {task.priority === 'high' && !look.completed && (
-            <Flag className="w-2.5 h-2.5 text-rose-400 shrink-0 ml-auto" />
+            <Flag className={`${large ? 'w-3.5 h-3.5' : 'w-2.5 h-2.5'} text-rose-400 shrink-0 ml-auto`} />
           )}
         </>
       )}

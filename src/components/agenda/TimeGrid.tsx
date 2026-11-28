@@ -182,7 +182,7 @@ export const TimeGrid: React.FC<TimeGridProps> = ({
                   {date.toLocaleDateString(locale, { weekday: 'short' })}
                 </span>
                 <span
-                  className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold ${
+                  className={`w-7 h-7 rounded-md flex items-center justify-center text-xs font-semibold ${
                     isToday ? 'bg-indigo-500 text-white' : 'text-zinc-200'
                   }`}
                 >
