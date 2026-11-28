@@ -92,20 +92,6 @@ export interface Translations {
   freelance: {
     title: string;
     projects: string;
-    newProject: string;
-    editProject: string;
-    budget: string;
-    quotedPrice: string;
-    invoicedAmount: string;
-    deadline: string;
-    selectClient: string;
-    noProjects: string;
-    activeProjects: string;
-    completedProjects: string;
-    totalEarned: string;
-    pendingInvoice: string;
-    viewProjects: string;
-    projectTasks: string;
   };
   clients: {
     title: string;
