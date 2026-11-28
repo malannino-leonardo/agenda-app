@@ -5,11 +5,12 @@ import { ProjectTasksPanel } from './ProjectTasksPanel';
 import { ClientLabel, DeadlineLabel, RowActions } from './ProjectCardsView';
 import { ProjectViewProps, ProgressBar, STATUS_STYLES, statusLabel, formatMoney } from './projectViewUtils';
 
-/** Dense one-line-per-project list. Click a row to edit, use the chevron to reveal its tasks. */
+/** Dense one-line-per-project list. Click a row to reveal its tasks, use the pencil to edit. */
 export const ProjectListView: React.FC<ProjectViewProps> = ({ entries, onEdit, onDelete, onEditTask }) => {
   const { t } = useTranslation();
   const tp = t.projects;
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+  const toggle = (id: string) => setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
 
   return (
     <div className="bg-zinc-900/70 border border-zinc-800 rounded-xl divide-y divide-zinc-800/80 overflow-hidden">
@@ -22,12 +23,15 @@ export const ProjectListView: React.FC<ProjectViewProps> = ({ entries, onEdit, o
             <div
               role="button"
               tabIndex={0}
-              onClick={() => onEdit(project)}
+              aria-expanded={expanded}
+              aria-controls={`project-tasks-${project.id}`}
+              title={tp.showTasks}
+              onClick={() => toggle(project.id)}
               onKeyDown={(e) => {
                 if (e.target !== e.currentTarget) return;
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
-                  onEdit(project);
+                  toggle(project.id);
                 }
               }}
               className="flex items-center gap-3 px-3 sm:px-4 py-3 cursor-pointer hover:bg-zinc-900 transition-colors focus-visible:outline-none focus-visible:bg-zinc-900"
@@ -72,20 +76,14 @@ export const ProjectListView: React.FC<ProjectViewProps> = ({ entries, onEdit, o
                 <span className="text-zinc-500"> / {formatMoney(project.budget)}</span>
               </div>
 
-              {/* Tasks toggle */}
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setExpandedIds((prev) => ({ ...prev, [project.id]: !prev[project.id] }));
-                }}
-                aria-expanded={expanded}
-                title={tp.showTasks}
-                className="inline-flex items-center justify-end gap-1 w-16 px-2 py-1.5 rounded text-[11px] font-mono text-indigo-400 hover:text-indigo-300 hover:bg-zinc-800 transition-colors shrink-0"
+              {/* Tasks count + expand indicator (the whole row is the toggle) */}
+              <span
+                aria-hidden="true"
+                className="inline-flex items-center justify-end gap-1 w-16 px-2 py-1.5 rounded text-[11px] font-mono text-indigo-400 group-hover:text-indigo-300 transition-colors shrink-0"
               >
                 <span>{tasks.length === 0 ? '0' : `${doneCount}/${tasks.length}`}</span>
                 <ChevronDown className={`w-3.5 h-3.5 transition-transform ${expanded ? 'rotate-180' : ''}`} />
-              </button>
+              </span>
 
               <div className="hidden sm:flex">
                 <RowActions entry={entry} onEdit={onEdit} onDelete={onDelete} />
@@ -93,7 +91,7 @@ export const ProjectListView: React.FC<ProjectViewProps> = ({ entries, onEdit, o
             </div>
 
             {expanded && (
-              <div className="px-3 sm:px-4 pb-4 pt-1 bg-zinc-950/40 space-y-3">
+              <div id={`project-tasks-${project.id}`} className="px-3 sm:px-4 pb-4 pt-1 bg-zinc-950/40 space-y-3">
                 {/* Phones have no room for actions on the row, so they live in the drawer */}
                 <div className="flex sm:hidden items-center justify-between gap-2">
                   <ProgressBar percent={progress} className="flex-1" />
