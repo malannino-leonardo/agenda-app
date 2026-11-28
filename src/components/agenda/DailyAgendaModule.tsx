@@ -428,7 +428,7 @@ export const DailyAgendaModule: React.FC = () => {
                 title={showSidebar ? t.cal.hideCalendarList : t.cal.showCalendarList}
                 aria-label={showSidebar ? t.cal.hideCalendarList : t.cal.showCalendarList}
                 aria-pressed={showSidebar}
-                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border transition-colors ${
+                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border transition-colors ${
                   showSidebar
                     ? 'border-indigo-500/50 bg-indigo-950/40 text-indigo-300'
                     : 'border-zinc-800 bg-zinc-900 text-zinc-300 hover:bg-zinc-800'
@@ -460,16 +460,16 @@ export const DailyAgendaModule: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setCurrentDate(new Date())}
-                className="min-h-[40px] xl:min-h-[32px] px-3 text-xs font-semibold uppercase tracking-wider rounded-full border border-zinc-800 bg-zinc-900 hover:bg-zinc-800 text-zinc-100 transition-colors"
+                className="min-h-[40px] xl:min-h-[32px] px-3 text-xs font-semibold uppercase tracking-wider rounded-lg border border-zinc-800 bg-zinc-900 hover:bg-zinc-800 text-zinc-100 transition-colors"
               >
                 {t.agenda.today}
               </button>
 
-              <div className="flex items-center gap-0.5 rounded-full border border-zinc-800 bg-zinc-900 p-0.5">
+              <div className="flex items-center gap-0.5 rounded-lg border border-zinc-800 bg-zinc-900 p-0.5">
                 <button
                   type="button"
                   onClick={() => shift(-1)}
-                  className="flex min-h-[38px] min-w-[40px] xl:min-h-[30px] xl:min-w-[30px] items-center justify-center rounded-full text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 transition-colors"
+                  className="flex min-h-[38px] min-w-[40px] xl:min-h-[30px] xl:min-w-[30px] items-center justify-center rounded-md text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 transition-colors"
                   title={t.agenda.prev}
                   aria-label={t.agenda.prev}
                 >
@@ -478,7 +478,7 @@ export const DailyAgendaModule: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => shift(1)}
-                  className="flex min-h-[38px] min-w-[40px] xl:min-h-[30px] xl:min-w-[30px] items-center justify-center rounded-full text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 transition-colors"
+                  className="flex min-h-[38px] min-w-[40px] xl:min-h-[30px] xl:min-w-[30px] items-center justify-center rounded-md text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 transition-colors"
                   title={t.agenda.next}
                   aria-label={t.agenda.next}
                 >
@@ -486,14 +486,14 @@ export const DailyAgendaModule: React.FC = () => {
                 </button>
               </div>
 
-              <div className="flex-1 xl:flex-none grid grid-cols-3 rounded-full border border-zinc-800 bg-zinc-900 p-0.5 text-xs">
+              <div className="flex-1 xl:flex-none grid grid-cols-3 rounded-lg border border-zinc-800 bg-zinc-900 p-0.5 text-xs">
                 {(['day', 'week', 'month'] as CalendarViewMode[]).map((mode) => (
                   <button
                     key={mode}
                     type="button"
                     onClick={() => setViewMode(mode)}
                     aria-pressed={viewMode === mode}
-                    className={`min-h-[38px] xl:min-h-[30px] px-3 rounded-full font-semibold capitalize transition-colors ${
+                    className={`min-h-[38px] xl:min-h-[30px] px-3 rounded-md font-semibold capitalize transition-colors ${
                       viewMode === mode ? 'bg-indigo-600 text-white shadow-sm' : 'text-zinc-400 hover:text-zinc-100'
                     }`}
                   >
@@ -577,7 +577,7 @@ export const DailyAgendaModule: React.FC = () => {
                         {date.toLocaleDateString(locale, { weekday: 'short' }).replace('.', '')}
                       </span>
                       <span
-                        className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold transition-colors ${
+                        className={`flex h-8 w-8 items-center justify-center rounded-lg text-sm font-bold transition-colors ${
                           selected
                             ? 'bg-indigo-600 text-white'
                             : isToday
@@ -600,7 +600,7 @@ export const DailyAgendaModule: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => openNewTask(selectedDateKey)}
-                    className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-900 px-3.5 text-xs font-semibold text-zinc-200 active:bg-zinc-800"
+                    className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3.5 text-xs font-semibold text-zinc-200 active:bg-zinc-800"
                   >
                     <Plus className="h-3.5 w-3.5 text-indigo-400" />
                     {t.flow.addOnDay}
@@ -674,15 +674,15 @@ export const DailyAgendaModule: React.FC = () => {
           {unscheduledTasks.length > 0 && (
             <div className="pt-4 border-t border-zinc-800 space-y-3">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-widest text-zinc-400">
-                  <Layers className="w-3.5 h-3.5" />
+                <div className="flex items-center gap-2 text-sm font-mono uppercase tracking-widest text-zinc-400">
+                  <Layers className="w-4 h-4" />
                   <span>
                     {t.agenda.unscheduledTasks} ({unscheduledTasks.length})
                   </span>
                 </div>
-                <span className="text-[11px] text-zinc-500 font-mono hidden sm:inline">{t.cal.unscheduledHint}</span>
+                <span className="text-xs text-zinc-500 font-mono hidden sm:inline">{t.cal.unscheduledHint}</span>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 xl:grid-cols-2 2xl:grid-cols-3 gap-2.5">
                 {unscheduledTasks.map((task) => {
                   const editable = canEditTask(task);
                   return (
@@ -692,6 +692,7 @@ export const DailyAgendaModule: React.FC = () => {
                           task={task}
                           color={colorFor(task)}
                           variant="chip"
+                          large
                           editable={editable}
                           locale={locale}
                           calendarName={calendarNameFor(task)}
@@ -703,7 +704,7 @@ export const DailyAgendaModule: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => updateTask(task.id, { due_date: selectedDateKey })}
-                          className="px-2 text-[10px] font-mono uppercase tracking-wider bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded transition-colors shrink-0"
+                          className="px-3 min-h-[44px] text-xs font-mono uppercase tracking-wider bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-lg transition-colors shrink-0"
                         >
                           {t.cal.schedule}
                         </button>
@@ -723,7 +724,7 @@ export const DailyAgendaModule: React.FC = () => {
           type="button"
           onClick={() => openNewTask()}
           aria-label={t.tasks.newTask}
-          className="sm:hidden fixed right-4 bottom-[max(5.5rem,calc(env(safe-area-inset-bottom,0px)+5rem))] z-30 inline-flex h-14 w-14 items-center justify-center rounded-full bg-indigo-600 text-white shadow-[0_8px_24px_rgba(0,0,0,0.45)] active:scale-95 transition-transform"
+          className="sm:hidden fixed right-4 bottom-[max(5.5rem,calc(env(safe-area-inset-bottom,0px)+5rem))] z-30 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-600 text-white shadow-[0_8px_24px_rgba(0,0,0,0.45)] active:scale-95 transition-transform"
         >
           <Plus className="h-6 w-6 stroke-[2.5]" />
         </button>,

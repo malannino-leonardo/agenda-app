@@ -36,7 +36,7 @@ export const MiniMonth: React.FC<MiniMonthProps> = ({ selected, todayKey, locale
           type="button"
           onClick={() => shiftMonth(-1)}
           aria-label={t.flow.prevMonth}
-          className="flex h-7 w-7 items-center justify-center rounded-full text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 transition-colors"
+          className="flex h-7 w-7 items-center justify-center rounded-md text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 transition-colors"
         >
           <ChevronLeft className="h-4 w-4" />
         </button>
@@ -47,7 +47,7 @@ export const MiniMonth: React.FC<MiniMonthProps> = ({ selected, todayKey, locale
           type="button"
           onClick={() => shiftMonth(1)}
           aria-label={t.flow.nextMonth}
-          className="flex h-7 w-7 items-center justify-center rounded-full text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 transition-colors"
+          className="flex h-7 w-7 items-center justify-center rounded-md text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 transition-colors"
         >
           <ChevronRight className="h-4 w-4" />
         </button>
@@ -66,7 +66,7 @@ export const MiniMonth: React.FC<MiniMonthProps> = ({ selected, todayKey, locale
               type="button"
               onClick={() => onSelect(date)}
               aria-pressed={isSelected}
-              className={`relative mx-auto flex h-8 w-8 items-center justify-center rounded-full text-xs transition-colors ${
+              className={`relative mx-auto flex h-8 w-8 items-center justify-center rounded-md text-xs transition-colors ${
                 isSelected
                   ? 'bg-indigo-600 font-semibold text-white'
                   : isToday
