@@ -209,6 +209,11 @@ html.light .border-zinc-700\/60 {
   border-color: #e4e4e7 !important;
 }
 
+html.light .divide-zinc-800\/80 > :not([hidden]) ~ :not([hidden]),
+html.light .divide-zinc-800\/60 > :not([hidden]) ~ :not([hidden]) {
+  border-color: #e4e4e7 !important;
+}
+
 /* High-Contrast Typography */
 html.light .text-zinc-100,
 html.light .text-zinc-200,
