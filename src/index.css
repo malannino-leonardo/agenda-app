@@ -800,3 +800,12 @@ html.light input.inline-field:not([type="checkbox"]):not([type="radio"]):not([ty
 html.light input.inline-field:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(:focus):hover {
   border-color: #d4d4d8 !important;
 }
+
+/* Horizontal chip rows on touch screens: scroll without showing a scrollbar */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

@@ -79,6 +79,8 @@ export const AllTasksView: React.FC = () => {
   const [subtaskFor, setSubtaskFor] = useState<string | null>(null);
   const [subtaskTitle, setSubtaskTitle] = useState('');
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
+  // Phones hide the row checkboxes until the user taps "Select", so each row has one checkbox (complete)
+  const [selectMode, setSelectMode] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [modalTask, setModalTask] = useState<Task | null>(null);
   const [modalParent, setModalParent] = useState<string | null>(null);
@@ -279,20 +281,24 @@ export const AllTasksView: React.FC = () => {
     return (
       <div key={task.id}>
         <div
-          className={`group/row relative flex flex-wrap items-center gap-x-2 gap-y-1.5 px-2 py-2 border-b border-zinc-800/80 transition-colors hover:bg-zinc-900/40 ${GRID} ${
+          className={`group/row relative flex flex-wrap items-center gap-x-2 gap-y-1 px-2 py-2.5 md:py-2 border-b border-zinc-800/80 transition-colors hover:bg-zinc-900/40 ${GRID} ${
             selected.has(task.id) ? 'bg-indigo-950/20' : ''
           } ${isSub ? 'pl-6 md:pl-8' : ''}`}
         >
           {/* select + complete */}
           <div className="flex items-center gap-2 shrink-0">
             {!isSub ? (
-              <input
-                type="checkbox"
-                checked={selected.has(task.id)}
-                onChange={() => toggleSelect(task.id)}
-                aria-label={t.cal.selectTask}
-                className="w-3.5 h-3.5 accent-indigo-500 cursor-pointer"
-              />
+              <label
+                className={`${selectMode ? 'flex' : 'hidden'} md:flex items-center justify-center -m-2 p-2 md:m-0 md:p-0 cursor-pointer`}
+              >
+                <input
+                  type="checkbox"
+                  checked={selected.has(task.id)}
+                  onChange={() => toggleSelect(task.id)}
+                  aria-label={t.cal.selectTask}
+                  className="w-4 h-4 md:w-3.5 md:h-3.5 accent-indigo-500 cursor-pointer"
+                />
+              </label>
             ) : (
               <CornerDownRight className="w-3 h-3 text-zinc-600" />
             )}
@@ -305,12 +311,12 @@ export const AllTasksView: React.FC = () => {
           </div>
 
           {/* title */}
-          <div className="flex items-center gap-1.5 min-w-0 flex-1 md:flex-none">
+          <div className="flex items-center gap-1.5 min-w-0 flex-1 md:flex-none order-1 md:order-none">
             {!isSub && (
               <button
                 type="button"
                 onClick={() => setExpanded((prev) => ({ ...prev, [task.id]: !isOpen }))}
-                className={`p-0.5 text-zinc-500 hover:text-zinc-200 shrink-0 ${hasSubs ? '' : 'invisible'}`}
+                className={`p-1 -m-0.5 md:p-0.5 md:m-0 text-zinc-500 hover:text-zinc-200 shrink-0 ${hasSubs ? '' : 'hidden md:block md:invisible'}`}
                 aria-label={isOpen ? t.cal.collapse : t.cal.expand}
               >
                 {isOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
@@ -336,7 +342,7 @@ export const AllTasksView: React.FC = () => {
                   setEditingId(task.id);
                   setEditingValue(task.title);
                 }}
-                className={`min-w-0 text-left text-sm truncate ${
+                className={`min-w-0 text-left text-sm line-clamp-2 break-words md:line-clamp-none md:truncate ${
                   isDone ? 'line-through text-zinc-500' : 'text-zinc-100'
                 } ${editable ? 'hover:text-white cursor-text' : 'cursor-default'}`}
                 title={task.title}
@@ -353,7 +359,7 @@ export const AllTasksView: React.FC = () => {
           </div>
 
           {/* status / priority / due / calendar */}
-          <div className="md:contents flex items-center gap-1 flex-wrap w-full md:w-auto pl-7 md:pl-0">
+          <div className={`md:contents order-3 flex items-center gap-1 flex-wrap w-full md:w-auto md:pl-0 ${isSub ? 'pl-9' : 'pl-7'}`}>
             <InlineSelect
               value={task.status}
               options={statusOptions}
@@ -394,7 +400,7 @@ export const AllTasksView: React.FC = () => {
           </div>
 
           {/* row actions */}
-          <div className="flex items-center gap-0.5 md:absolute md:right-2 md:opacity-0 md:group-hover/row:opacity-100 focus-within:opacity-100 ml-auto md:ml-0 shrink-0">
+          <div className="order-2 md:order-none flex items-center gap-0.5 md:absolute md:right-2 md:opacity-0 md:group-hover/row:opacity-100 focus-within:opacity-100 ml-auto md:ml-0 shrink-0 -my-1 md:my-0">
             {!isSub && editable && (
               <button
                 type="button"
@@ -403,7 +409,7 @@ export const AllTasksView: React.FC = () => {
                   setSubtaskTitle('');
                   setExpanded((prev) => ({ ...prev, [task.id]: true }));
                 }}
-                className="p-1.5 text-zinc-500 hover:text-zinc-100 hover:bg-zinc-800 rounded"
+                className="p-2 md:p-1.5 text-zinc-500 hover:text-zinc-100 hover:bg-zinc-800 rounded"
                 title={t.tasks.newSubtask}
                 aria-label={t.tasks.newSubtask}
               >
@@ -413,7 +419,7 @@ export const AllTasksView: React.FC = () => {
             <button
               type="button"
               onClick={() => openModal(task)}
-              className="p-1.5 text-zinc-500 hover:text-zinc-100 hover:bg-zinc-800 rounded"
+              className="p-2 md:p-1.5 text-zinc-500 hover:text-zinc-100 hover:bg-zinc-800 rounded"
               title={t.common.edit}
               aria-label={t.common.edit}
             >
@@ -438,7 +444,8 @@ export const AllTasksView: React.FC = () => {
                   }}
                   onBlur={() => (subtaskTitle.trim() ? addSubtask(task) : setSubtaskFor(null))}
                   placeholder={t.cal.subtaskPlaceholder}
-                  className="flex-1 px-2 py-1 text-xs bg-zinc-900 border border-zinc-700 rounded text-zinc-100 placeholder-zinc-500"
+                  enterKeyHint="done"
+                  className="flex-1 min-w-0 px-2 py-2 md:py-1 text-xs bg-zinc-900 border border-zinc-700 rounded text-zinc-100 placeholder-zinc-500"
                 />
               </div>
             )}
@@ -456,35 +463,59 @@ export const AllTasksView: React.FC = () => {
   ];
 
   return (
-    <div className="space-y-5 max-w-6xl animate-fade-in pb-24">
+    <div className="space-y-4 sm:space-y-5 max-w-6xl animate-fade-in pb-24">
       {/* Title & actions */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-850 pb-4">
-        <div>
+      <div className="flex items-center justify-between gap-3 sm:gap-4 border-b border-zinc-850 pb-4">
+        <div className="min-w-0">
           <h2 className="text-xl font-medium text-zinc-100 tracking-tight">{t.tasks.title}</h2>
           <p className="text-xs text-zinc-500 font-mono mt-0.5">
             {counts.pending + counts.in_progress} {t.tasks.todoSection.toLowerCase()} · {counts.completed}{' '}
             {t.tasks.completedSection.toLowerCase()}
           </p>
         </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              if (selectMode) setSelected(new Set());
+              setSelectMode((v) => !v);
+            }}
+            aria-pressed={selectMode}
+            className={`md:hidden min-h-[40px] px-3 text-xs font-mono rounded border transition-colors ${
+              selectMode
+                ? 'bg-indigo-600 border-indigo-600 text-white'
+                : 'bg-zinc-900 border-zinc-800 text-zinc-300'
+            }`}
+          >
+            {selectMode ? t.tasks.doneSelecting : t.tasks.select}
+          </button>
         <button
           type="button"
           onClick={() => openModal(null)}
-          className="inline-flex items-center justify-center gap-1 px-3 py-1.5 text-xs font-mono uppercase tracking-wider bg-zinc-100 hover:bg-zinc-300 text-zinc-950 font-medium rounded transition-colors shrink-0"
+          aria-label={t.tasks.newTask}
+          className="inline-flex items-center justify-center gap-1 min-h-[40px] min-w-[40px] sm:min-h-0 px-2.5 sm:px-3 py-1.5 text-xs font-mono uppercase tracking-wider bg-zinc-100 hover:bg-zinc-300 text-zinc-950 font-medium rounded transition-colors shrink-0"
         >
-          <Plus className="w-3.5 h-3.5" />
-          <span>{t.tasks.newTask}</span>
+          <Plus className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+          <span className="hidden sm:inline">{t.tasks.newTask}</span>
         </button>
+        </div>
       </div>
 
       {/* Filters */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div className="flex items-center gap-1 bg-zinc-900/60 p-1 border border-zinc-800 rounded overflow-x-auto">
+        <div
+          role="tablist"
+          aria-label={t.common.status}
+          className="no-scrollbar flex items-center gap-1 bg-zinc-900/60 p-1 border border-zinc-800 rounded overflow-x-auto"
+        >
           {filterTabs.map((tab) => (
             <button
               key={tab.id}
               type="button"
+              role="tab"
+              aria-selected={statusFilter === tab.id}
               onClick={() => setStatusFilter(tab.id)}
-              className={`px-2.5 py-1 text-xs font-mono rounded transition-colors whitespace-nowrap ${
+              className={`shrink-0 min-h-[36px] lg:min-h-0 px-2.5 py-1 text-xs font-mono rounded transition-colors whitespace-nowrap ${
                 statusFilter === tab.id ? 'bg-zinc-800 text-zinc-100 font-semibold' : 'text-zinc-500 hover:text-zinc-300'
               }`}
             >
@@ -493,14 +524,14 @@ export const AllTasksView: React.FC = () => {
           ))}
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex items-center gap-1 bg-zinc-900/60 p-1 border border-zinc-800 rounded">
+        <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1 bg-zinc-900/60 p-1 border border-zinc-800 rounded shrink-0">
             {(['all', 'agenda', 'freelance'] as const).map((scope) => (
               <button
                 key={scope}
                 type="button"
                 onClick={() => setScopeFilter(scope)}
-                className={`px-2.5 py-1 text-xs font-mono uppercase tracking-wider rounded transition-colors ${
+                className={`min-h-[36px] lg:min-h-0 px-2 sm:px-2.5 py-1 text-[11px] sm:text-xs font-mono uppercase tracking-wider rounded transition-colors ${
                   scopeFilter === scope ? 'bg-zinc-800 text-zinc-100 font-semibold' : 'text-zinc-500 hover:text-zinc-300'
                 }`}
               >
@@ -512,7 +543,7 @@ export const AllTasksView: React.FC = () => {
             value={calendarFilter}
             onChange={(e) => setCalendarFilter(e.target.value)}
             aria-label={t.cal.calendar}
-            className="px-2.5 py-1.5 text-xs font-mono bg-zinc-900 border border-zinc-800 rounded text-zinc-300 focus:border-zinc-500"
+            className="min-w-0 flex-1 lg:flex-none min-h-[44px] lg:min-h-0 px-2.5 py-1.5 text-xs font-mono bg-zinc-900 border border-zinc-800 rounded text-zinc-300 focus:border-zinc-500"
           >
             <option value="all">{t.cal.allCalendars}</option>
             {calendars.map((c) => (
@@ -532,7 +563,9 @@ export const AllTasksView: React.FC = () => {
           value={quickTitle}
           onChange={(e) => setQuickTitle(e.target.value)}
           placeholder={t.cal.addTaskPlaceholder}
-          className="w-full pl-9 pr-3 py-2.5 text-xs bg-zinc-900/60 border border-zinc-800 rounded-md text-zinc-100 placeholder-zinc-500 focus:border-zinc-500 transition-colors font-mono"
+          aria-label={t.cal.addTaskPlaceholder}
+          enterKeyHint="done"
+          className="w-full pl-9 pr-3 py-3 sm:py-2.5 text-xs bg-zinc-900/60 border border-zinc-800 rounded-md text-zinc-100 placeholder-zinc-500 focus:border-zinc-500 transition-colors font-mono"
         />
       </form>
 
@@ -555,6 +588,17 @@ export const AllTasksView: React.FC = () => {
           <span>{t.cal.calendar}</span>
         </div>
 
+        {selectMode && rows.length > 0 && (
+          <label className="md:hidden flex items-center gap-3 px-2 py-2.5 border-b border-zinc-800 bg-zinc-900/60 text-xs font-mono text-zinc-300 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={allSelected}
+              onChange={() => setSelected(allSelected ? new Set() : new Set(visibleIds))}
+              className="w-4 h-4 accent-indigo-500"
+            />
+            {t.cal.selectAll}
+          </label>
+        )}
         {rows.length === 0 ? (
           <div className="py-12 text-center text-zinc-600 text-sm">
             {statusFilter === 'completed' ? t.tasks.noCompletedTasks : t.tasks.noTasks}
@@ -567,8 +611,8 @@ export const AllTasksView: React.FC = () => {
       {/* Bulk actions */}
       {selected.size > 0 && createPortal(
         <div className="fixed bottom-[max(5.5rem,calc(env(safe-area-inset-bottom,0px)+5rem))] md:bottom-6 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-1.5rem)] max-w-2xl">
-          <div className="flex flex-wrap items-center gap-2 px-3 py-2 bg-zinc-950 border border-zinc-700 rounded-lg shadow-2xl animate-modal-pop">
-            <span className="text-xs font-mono text-zinc-200 mr-1">
+          <div className="flex items-center gap-1.5 sm:gap-2 px-3 py-2 bg-zinc-950 border border-zinc-700 rounded-lg shadow-2xl animate-modal-pop">
+            <span className="text-xs font-mono text-zinc-200 mr-1 whitespace-nowrap">
               {t.cal.selectedCount.replace('{n}', String(selected.size))}
             </span>
             <InlineSelect<TaskStatus>
@@ -591,15 +635,19 @@ export const AllTasksView: React.FC = () => {
               type="button"
               onClick={() => setConfirmBulkDelete(true)}
               disabled={selectedEditable.length === 0}
-              className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-mono text-rose-400 hover:text-rose-300 hover:bg-zinc-900 rounded disabled:opacity-40"
+              aria-label={t.common.delete}
+              className="inline-flex items-center gap-1 p-2 sm:px-2 sm:py-1 text-[11px] font-mono text-rose-400 hover:text-rose-300 hover:bg-zinc-900 rounded disabled:opacity-40"
             >
               <Trash2 className="w-3.5 h-3.5" />
-              {t.common.delete}
+              <span className="hidden sm:inline">{t.common.delete}</span>
             </button>
             <button
               type="button"
-              onClick={() => setSelected(new Set())}
-              className="ml-auto p-1.5 text-zinc-500 hover:text-zinc-200 hover:bg-zinc-800 rounded"
+              onClick={() => {
+                setSelected(new Set());
+                setSelectMode(false);
+              }}
+              className="ml-auto p-2 md:p-1.5 text-zinc-500 hover:text-zinc-200 hover:bg-zinc-800 rounded"
               aria-label={t.cal.clearSelection}
             >
               <X className="w-3.5 h-3.5" />
@@ -618,6 +666,7 @@ export const AllTasksView: React.FC = () => {
         onConfirm={() => {
           bulkDeleteTasks(selectedEditable);
           setSelected(new Set());
+          setSelectMode(false);
           setConfirmBulkDelete(false);
         }}
       />

@@ -63,6 +63,8 @@ export const translations: Record<Language, Translations> = {
       priorityMedium: 'Medium',
       priorityHigh: 'High',
       itemsCount: 'items',
+      select: 'Select',
+      doneSelecting: 'Done',
     },
     projects: {
       title: 'Projects',
@@ -89,6 +91,11 @@ export const translations: Record<Language, Translations> = {
       taskPlaceholder: 'Enter task title and press Enter...',
       progress: 'Progress',
       tasksCount: 'tasks',
+      statusArchived: 'Archived',
+      searchPlaceholder: 'Search projects or clients...',
+      internalProject: 'Internal project',
+      noTasksYet: 'No tasks assigned to this project yet.',
+      add: 'Add',
     },
     freelance: {
       title: 'Projects',
@@ -442,6 +449,8 @@ export const translations: Record<Language, Translations> = {
       priorityMedium: 'Media',
       priorityHigh: 'Alta',
       itemsCount: 'elementi',
+      select: 'Seleziona',
+      doneSelecting: 'Fine',
     },
     projects: {
       title: 'Progetti',
@@ -468,6 +477,11 @@ export const translations: Record<Language, Translations> = {
       taskPlaceholder: 'Scrivi il titolo dell attivita e premi Invio...',
       progress: 'Avanzamento',
       tasksCount: 'attivita',
+      statusArchived: 'Archiviato',
+      searchPlaceholder: 'Cerca progetti o clienti...',
+      internalProject: 'Progetto interno',
+      noTasksYet: 'Nessuna attivita assegnata a questo progetto.',
+      add: 'Aggiungi',
     },
     freelance: {
       title: 'Progetti Freelance',

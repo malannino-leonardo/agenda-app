@@ -103,8 +103,11 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-zinc-950/85 backdrop-blur-sm animate-modal-backdrop">
-      <div className="relative w-full max-w-lg bg-zinc-900 border border-zinc-800 rounded-xl shadow-2xl p-6 flex flex-col space-y-5 animate-modal-pop">
+    <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-zinc-950/85 backdrop-blur-sm animate-modal-backdrop">
+      <div
+        role="dialog"
+        aria-modal="true"
+        className="relative w-full max-w-lg max-h-[92dvh] overflow-y-auto overscroll-contain bg-zinc-900 border border-zinc-800 border-b-0 sm:border-b rounded-t-xl rounded-b-none sm:rounded-xl shadow-2xl p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] sm:pb-6 flex flex-col space-y-5 animate-modal-pop">
         {/* Modal Header */}
         <div className="flex items-center justify-between border-b border-zinc-850 pb-3">
           <div className="flex items-center gap-2.5">
@@ -118,7 +121,8 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 rounded transition-colors"
+            aria-label={t.common.close}
+            className="p-2 -mr-1.5 sm:mr-0 sm:p-1 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 rounded transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
@@ -188,7 +192,7 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
           </div>
 
           {/* Financials Row */}
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-3 items-end gap-2 sm:gap-3">
             <div>
               <label className="block text-zinc-400 uppercase tracking-wider mb-1.5 text-[10px]">
                 {t.projects?.budget || 'Budget'} (€)
