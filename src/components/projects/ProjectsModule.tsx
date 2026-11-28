@@ -75,6 +75,14 @@ export const ProjectsModule: React.FC = () => {
   const totalBudget = projects.reduce((acc, p) => acc + (Number(p.budget) || 0), 0);
   const totalInvoiced = projects.reduce((acc, p) => acc + (Number(p.invoiced_amount) || 0), 0);
 
+  const statusTabs: { id: string; label: string; count: number }[] = [
+    { id: 'all', label: t.common.all, count: projects.length },
+    { id: 'in_progress', label: t.tasks.statusInProgress, count: activeCount },
+    { id: 'pending', label: t.tasks.statusPending, count: projects.filter((p) => p.status === 'pending').length },
+    { id: 'completed', label: t.tasks.statusCompleted, count: completedCount },
+    { id: 'archived', label: t.projects.statusArchived, count: projects.filter((p) => p.status === 'archived').length },
+  ];
+
   const handleOpenNew = () => {
     setEditingProject(null);
     setIsModalOpen(true);
@@ -145,15 +153,15 @@ export const ProjectsModule: React.FC = () => {
   };
 
   return (
-    <div className="space-y-8 animate-fade-in pb-16">
+    <div className="space-y-5 sm:space-y-8 animate-fade-in pb-16">
       {/* Top Header & New Project Action */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-850 pb-5">
-        <div>
+      <div className="flex items-start sm:items-center justify-between gap-3 sm:gap-4 border-b border-zinc-850 pb-4 sm:pb-5">
+        <div className="min-w-0">
           <h1 className="text-xl font-medium text-zinc-100 tracking-tight flex items-center gap-2">
             <FolderKanban className="w-5 h-5 text-indigo-400" />
             <span>{t.projects?.title || 'Projects'}</span>
           </h1>
-          <p className="text-xs text-zinc-400 mt-1 font-mono">
+          <p className="hidden sm:block text-xs text-zinc-400 mt-1 font-mono">
             {t.projects?.subtitle || 'Manage client deliverables, internal roadmaps, and project tasks'}
           </p>
         </div>
@@ -161,7 +169,7 @@ export const ProjectsModule: React.FC = () => {
         <button
           type="button"
           onClick={handleOpenNew}
-          className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-medium text-xs font-mono uppercase tracking-wider rounded transition-colors shadow-sm self-start sm:self-auto"
+          className="inline-flex items-center justify-center gap-1.5 sm:gap-2 min-h-[40px] px-3 sm:px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-medium text-xs font-mono uppercase tracking-wider rounded transition-colors shadow-sm shrink-0"
         >
           <Plus className="w-4 h-4" />
           <span>{t.projects?.newProject || 'New Project'}</span>
@@ -169,60 +177,70 @@ export const ProjectsModule: React.FC = () => {
       </div>
 
       {/* KPI / Metrics Overview Cards with Tasteful Colors */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-4 bg-zinc-900/70 border border-zinc-800 hover:border-amber-500/40 rounded-xl space-y-1 transition-all">
-          <div className="flex items-center justify-between text-[11px] font-mono text-zinc-400">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4">
+        <div className="px-3 py-2.5 sm:p-4 bg-zinc-900/70 border border-zinc-800 hover:border-amber-500/40 rounded-xl space-y-0.5 sm:space-y-1 transition-all min-w-0">
+          <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-zinc-400">
+            
             <span>{t.projects?.activeProjects || 'Active Projects'}</span>
             <span className="w-2 h-2 rounded-full bg-amber-400" />
           </div>
-          <p className="text-2xl font-semibold font-mono text-zinc-100">{activeCount}</p>
+          <p className="text-lg sm:text-2xl font-semibold font-mono truncate text-zinc-100">{activeCount}</p>
         </div>
 
-        <div className="p-4 bg-zinc-900/70 border border-zinc-800 hover:border-emerald-500/40 rounded-xl space-y-1 transition-all">
-          <div className="flex items-center justify-between text-[11px] font-mono text-zinc-400">
+        <div className="px-3 py-2.5 sm:p-4 bg-zinc-900/70 border border-zinc-800 hover:border-emerald-500/40 rounded-xl space-y-0.5 sm:space-y-1 transition-all min-w-0">
+          <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-zinc-400">
+            
             <span>{t.projects?.completedProjects || 'Completed'}</span>
             <span className="w-2 h-2 rounded-full bg-emerald-400" />
           </div>
-          <p className="text-2xl font-semibold font-mono text-zinc-100">{completedCount}</p>
+          <p className="text-lg sm:text-2xl font-semibold font-mono truncate text-zinc-100">{completedCount}</p>
         </div>
 
-        <div className="p-4 bg-zinc-900/70 border border-zinc-800 hover:border-indigo-500/40 rounded-xl space-y-1 transition-all">
-          <div className="flex items-center justify-between text-[11px] font-mono text-zinc-400">
+        <div className="px-3 py-2.5 sm:p-4 bg-zinc-900/70 border border-zinc-800 hover:border-indigo-500/40 rounded-xl space-y-0.5 sm:space-y-1 transition-all min-w-0">
+          <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-zinc-400">
+            
             <span>{t.projects?.totalBudget || 'Total Budget'}</span>
             <span className="w-2 h-2 rounded-full bg-indigo-400" />
           </div>
-          <p className="text-2xl font-semibold font-mono text-zinc-100">
+          <p className="text-lg sm:text-2xl font-semibold font-mono truncate text-zinc-100">
             €{totalBudget.toLocaleString()}
           </p>
         </div>
 
-        <div className="p-4 bg-zinc-900/70 border border-zinc-800 hover:border-emerald-500/40 rounded-xl space-y-1 transition-all">
-          <div className="flex items-center justify-between text-[11px] font-mono text-zinc-400">
+        <div className="px-3 py-2.5 sm:p-4 bg-zinc-900/70 border border-zinc-800 hover:border-emerald-500/40 rounded-xl space-y-0.5 sm:space-y-1 transition-all min-w-0">
+          <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-zinc-400">
+            
             <span>{t.projects?.totalEarned || 'Invoiced'}</span>
             <span className="w-2 h-2 rounded-full bg-emerald-400" />
           </div>
-          <p className="text-2xl font-semibold font-mono text-emerald-400">
+          <p className="text-lg sm:text-2xl font-semibold font-mono truncate text-emerald-400">
             €{totalInvoiced.toLocaleString()}
           </p>
         </div>
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3 sm:pt-2">
         {/* Status Filter Tabs */}
-        <div className="flex items-center bg-zinc-900 border border-zinc-800 rounded-lg p-1 text-xs font-mono overflow-x-auto">
-          {['all', 'in_progress', 'pending', 'completed', 'archived'].map((statusKey) => (
+        <div
+          role="tablist"
+          aria-label={t.common.status}
+          className="no-scrollbar flex items-center gap-1 bg-zinc-900 border border-zinc-800 rounded-lg p-1 text-xs font-mono overflow-x-auto"
+        >
+          {statusTabs.map((tab) => (
             <button
-              key={statusKey}
+              key={tab.id}
               type="button"
-              onClick={() => setStatusFilter(statusKey)}
-              className={`px-3 py-1 rounded transition-colors whitespace-nowrap capitalize ${
-                statusFilter === statusKey
+              role="tab"
+              aria-selected={statusFilter === tab.id}
+              onClick={() => setStatusFilter(tab.id)}
+              className={`shrink-0 min-h-[36px] sm:min-h-0 px-3 py-1 rounded transition-colors whitespace-nowrap ${
+                statusFilter === tab.id
                   ? 'bg-zinc-800 text-zinc-100 font-semibold'
                   : 'text-zinc-500 hover:text-zinc-300'
               }`}
             >
-              {statusKey === 'all' ? 'All' : statusKey.replace('_', ' ')}
+              {tab.label} <span className="text-zinc-500 font-normal">{tab.count}</span>
             </button>
           ))}
         </div>
@@ -231,11 +249,13 @@ export const ProjectsModule: React.FC = () => {
         <div className="relative w-full sm:w-64">
           <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
           <input
-            type="text"
+            type="search"
+            enterKeyHint="search"
             value={searchFilter}
             onChange={(e) => setSearchFilter(e.target.value)}
-            placeholder="Search projects or clients..."
-            className="w-full pl-9 pr-3 py-1.5 text-xs font-mono bg-zinc-900 border border-zinc-800 rounded text-zinc-100 placeholder-zinc-500 focus:border-indigo-500/60 transition-colors"
+            placeholder={t.projects.searchPlaceholder}
+            aria-label={t.projects.searchPlaceholder}
+            className="w-full pl-9 pr-3 py-2.5 sm:py-1.5 text-xs font-mono bg-zinc-900 border border-zinc-800 rounded text-zinc-100 placeholder-zinc-500 focus:border-indigo-500/60 transition-colors"
           />
         </div>
       </div>
@@ -290,13 +310,13 @@ export const ProjectsModule: React.FC = () => {
             return (
               <div
                 key={project.id}
-                className="bg-zinc-900/70 border border-zinc-800 hover:border-indigo-500/40 rounded-xl p-5 sm:p-6 space-y-4 card-hover shadow-sm group"
+                className="bg-zinc-900/70 border border-zinc-800 hover:border-indigo-500/40 rounded-xl p-4 sm:p-6 space-y-3 sm:space-y-4 card-hover shadow-sm group"
               >
                 {/* Project Header Row */}
-                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                  <div className="space-y-2 min-w-0">
-                    <div className="flex flex-wrap items-center gap-3">
-                      <h2 className="text-base font-medium text-zinc-100 group-hover:text-white transition-colors tracking-tight truncate">
+                <div className="flex items-start justify-between gap-2 sm:gap-3">
+                  <div className="space-y-2 min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <h2 className="text-base font-medium text-zinc-100 group-hover:text-white transition-colors tracking-tight line-clamp-2 sm:line-clamp-1 break-words min-w-0">
                         {project.title}
                       </h2>
                       {getStatusIndicator(project.status)}
@@ -305,17 +325,17 @@ export const ProjectsModule: React.FC = () => {
                     {/* Client & Deadline Meta (Strictly no badges) */}
                     <div className="flex flex-wrap items-center gap-3 text-xs font-mono text-zinc-400">
                       {client ? (
-                        <div className="flex items-center gap-1.5 text-zinc-300">
+                        <div className="flex items-center gap-1.5 text-zinc-300 min-w-0">
                           <Building2 className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
-                          <span>{client.name}</span>
+                          <span className="truncate">{client.name}</span>
                           {client.company && (
-                            <span className="text-zinc-500 font-normal">({client.company})</span>
+                            <span className="hidden sm:inline text-zinc-500 font-normal truncate">({client.company})</span>
                           )}
                         </div>
                       ) : (
                         <div className="flex items-center gap-1.5 text-zinc-500">
                           <Briefcase className="w-3.5 h-3.5 text-zinc-600 shrink-0" />
-                          <span>Internal Project</span>
+                          <span>{t.projects.internalProject}</span>
                         </div>
                       )}
 
@@ -335,20 +355,22 @@ export const ProjectsModule: React.FC = () => {
                   </div>
 
                   {/* Actions */}
-                  <div className="flex items-center gap-1 self-end sm:self-auto">
+                  <div className="flex items-center gap-0.5 sm:gap-1 shrink-0 -mr-1.5 -mt-1 sm:m-0">
                     <button
                       type="button"
                       onClick={() => handleEdit(project)}
-                      className="p-1.5 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 rounded transition-colors"
-                      title="Edit Project"
+                      className="p-2.5 sm:p-1.5 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 rounded transition-colors"
+                      title={t.projects.editProject}
+                      aria-label={t.projects.editProject}
                     >
                       <Pencil className="w-4 h-4" />
                     </button>
                     <button
                       type="button"
                       onClick={() => handleDelete(project.id, project.title)}
-                      className="p-1.5 text-zinc-500 hover:text-rose-400 hover:bg-rose-950/30 rounded transition-colors"
-                      title="Delete Project"
+                      className="p-2.5 sm:p-1.5 text-zinc-500 hover:text-rose-400 hover:bg-rose-950/30 rounded transition-colors"
+                      title={t.projects.deleteProject}
+                      aria-label={t.projects.deleteProject}
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -394,7 +416,8 @@ export const ProjectsModule: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => toggleAccordion(project.id)}
-                      className="text-xs font-mono text-indigo-400 hover:text-indigo-300 flex items-center gap-1 transition-colors"
+                      aria-expanded={isExpanded}
+                      className="text-xs font-mono text-indigo-400 hover:text-indigo-300 flex items-center gap-1 transition-colors min-h-[36px] sm:min-h-0 -my-2 sm:my-0 pl-3 sm:pl-0"
                     >
                       <span>
                         {projectTasks.length === 0
@@ -423,22 +446,23 @@ export const ProjectsModule: React.FC = () => {
                       {/* Tasks List */}
                       {projectTasks.length > 0 ? (
                         <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
-                          {projectTasks.map((t) => {
-                            const isDone = t.status === 'completed';
+                          {projectTasks.map((pt) => {
+                            const isDone = pt.status === 'completed';
                             return (
                               <div
-                                key={t.id}
-                                className={`flex items-center justify-between p-2 rounded text-xs font-mono transition-all group/task ${
+                                key={pt.id}
+                                className={`flex items-center justify-between gap-2 p-1 sm:p-2 rounded text-xs font-mono transition-all group/task ${
                                   isDone
                                     ? 'bg-zinc-950/40 border border-zinc-800/60 opacity-60'
                                     : 'bg-zinc-950/70 border border-zinc-800 hover:border-zinc-600 hover:bg-zinc-900/60'
                                 }`}
                               >
-                                <div className="flex items-center gap-2.5 min-w-0">
+                                <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
                                   <button
                                     type="button"
-                                    onClick={() => toggleTaskCompletion(t.id)}
-                                    className="text-zinc-500 hover:text-emerald-400 transition-colors shrink-0"
+                                    onClick={() => toggleTaskCompletion(pt.id)}
+                                    aria-label={isDone ? t.tasks.markAsIncomplete : t.tasks.quickComplete}
+                                    className="p-1.5 sm:p-0 text-zinc-500 hover:text-emerald-400 transition-colors shrink-0"
                                   >
                                     {isDone ? (
                                       <CheckCircle2 className="w-4 h-4 text-emerald-400" />
@@ -451,22 +475,23 @@ export const ProjectsModule: React.FC = () => {
                                       isDone ? 'line-through text-zinc-500' : 'text-zinc-200'
                                     }`}
                                   >
-                                    {t.title}
+                                    {pt.title}
                                   </span>
                                 </div>
 
                                 <div className="flex items-center gap-2 text-[10px] shrink-0">
-                                  {t.priority === 'high' && (
+                                  {pt.priority === 'high' && (
                                     <span className="text-rose-400 font-semibold">HIGH</span>
                                   )}
-                                  {t.priority === 'medium' && (
+                                  {pt.priority === 'medium' && (
                                     <span className="text-amber-400">MED</span>
                                   )}
                                   <button
                                     type="button"
-                                    onClick={() => setEditingTask(t)}
-                                    className="p-1 text-zinc-500 hover:text-zinc-200 opacity-60 group-hover/task:opacity-100 rounded transition-opacity"
-                                    title="Edit task"
+                                    onClick={() => setEditingTask(pt)}
+                                    className="p-2 sm:p-1 text-zinc-500 hover:text-zinc-200 sm:opacity-60 group-hover/task:opacity-100 rounded transition-opacity"
+                                    title={t.common.edit}
+                                    aria-label={t.common.edit}
                                   >
                                     <Pencil className="w-3 h-3" />
                                   </button>
@@ -477,7 +502,7 @@ export const ProjectsModule: React.FC = () => {
                         </div>
                       ) : (
                         <p className="text-xs text-zinc-500 font-mono py-1">
-                          No tasks assigned to this project yet.
+                          {t.projects.noTasksYet}
                         </p>
                       )}
 
@@ -485,6 +510,7 @@ export const ProjectsModule: React.FC = () => {
                       <div className="flex items-center gap-2 pt-1">
                         <input
                           type="text"
+                          enterKeyHint="done"
                           value={inlineTaskTitles[project.id] || ''}
                           onChange={(e) =>
                             setInlineTaskTitles((prev) => ({
@@ -499,14 +525,14 @@ export const ProjectsModule: React.FC = () => {
                             }
                           }}
                           placeholder={t.projects?.addTaskToProject || 'Add task to project and press Enter...'}
-                          className="flex-1 px-3 py-1.5 text-xs font-mono bg-zinc-950 border border-zinc-800 rounded text-zinc-100 placeholder-zinc-600 focus:border-indigo-500/80 transition-colors"
+                          className="flex-1 min-w-0 px-3 py-2.5 sm:py-1.5 text-xs font-mono bg-zinc-950 border border-zinc-800 rounded text-zinc-100 placeholder-zinc-600 focus:border-indigo-500/80 transition-colors"
                         />
                         <button
                           type="button"
                           onClick={() => handleInlineAddTask(project.id)}
-                          className="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-mono rounded transition-colors shrink-0"
+                          className="px-3 py-2.5 sm:py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-mono rounded transition-colors shrink-0"
                         >
-                          Add
+                          {t.projects.add}
                         </button>
                       </div>
                     </div>
