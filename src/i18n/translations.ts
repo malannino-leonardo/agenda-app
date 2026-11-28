@@ -415,6 +415,7 @@ export const translations: Record<Language, Translations> = {
       tasksOfDay: 'Tasks of the day',
       prevMonth: 'Previous month',
       nextMonth: 'Next month',
+      doubleClickToEdit: 'Double click to rename',
     },
   },
   it: {
@@ -831,6 +832,7 @@ export const translations: Record<Language, Translations> = {
       tasksOfDay: 'Attività del giorno',
       prevMonth: 'Mese precedente',
       nextMonth: 'Mese successivo',
+      doubleClickToEdit: 'Doppio clic per rinominare',
     },
   },
 };

@@ -414,5 +414,6 @@ export interface Translations {
     tasksOfDay: string;
     prevMonth: string;
     nextMonth: string;
+    doubleClickToEdit: string;
   };
 }
