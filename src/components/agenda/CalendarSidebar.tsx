@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Plus,
   X,
@@ -57,15 +58,45 @@ export const CalendarSidebar: React.FC<CalendarSidebarProps> = ({ onClose }) => 
   const [toDelete, setToDelete] = useState<Calendar | null>(null);
   const [toLeave, setToLeave] = useState<Calendar | null>(null);
   const [busyToken, setBusyToken] = useState<string | null>(null);
+  const [menuPos, setMenuPos] = useState<{ top?: number; bottom?: number; left: number } | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+
+  const MENU_WIDTH = 192;
+  const MENU_HEIGHT = 190;
+
+  const toggleMenu = (calId: string, trigger: HTMLElement) => {
+    if (menuFor === calId) {
+      setMenuFor(null);
+      return;
+    }
+    const r = trigger.getBoundingClientRect();
+    const left = Math.max(8, Math.min(r.right - MENU_WIDTH, window.innerWidth - MENU_WIDTH - 8));
+    const openUp = r.bottom + MENU_HEIGHT > window.innerHeight - 8 && r.top > MENU_HEIGHT;
+    setMenuPos(openUp ? { bottom: window.innerHeight - r.top + 4, left } : { top: r.bottom + 4, left });
+    setMenuFor(calId);
+  };
 
   useEffect(() => {
     if (!menuFor) return;
+    const close = () => setMenuFor(null);
     const onDown = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuFor(null);
+      const el = e.target as HTMLElement;
+      if (menuRef.current?.contains(el) || el.closest('[data-cal-menu-trigger]')) return;
+      close();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close();
     };
     document.addEventListener('mousedown', onDown);
-    return () => document.removeEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    window.addEventListener('resize', close);
+    window.addEventListener('scroll', close, true);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', close);
+      window.removeEventListener('scroll', close, true);
+    };
   }, [menuFor]);
 
   const shareCalendar = shareCalendarId ? calendars.find((c) => c.id === shareCalendarId) || null : null;
@@ -146,7 +177,8 @@ export const CalendarSidebar: React.FC<CalendarSidebarProps> = ({ onClose }) => 
             )}
             <button
               type="button"
-              onClick={() => setMenuFor(menuFor === cal.id ? null : cal.id)}
+              data-cal-menu-trigger
+              onClick={(e) => toggleMenu(cal.id, e.currentTarget)}
               className="p-1 rounded text-zinc-500 hover:text-zinc-200 hover:bg-zinc-800 transition-colors md:opacity-0 md:group-hover/cal:opacity-100 focus:opacity-100"
               aria-label={t.cal.calendarOptions}
             >
@@ -155,10 +187,11 @@ export const CalendarSidebar: React.FC<CalendarSidebarProps> = ({ onClose }) => 
           </div>
         </div>
 
-        {menuFor === cal.id && (
+        {menuFor === cal.id && menuPos && createPortal(
           <div
             ref={menuRef}
-            className="absolute right-1 top-full mt-0.5 z-30 w-48 bg-zinc-950 border border-zinc-800 rounded-md shadow-2xl py-1 text-xs font-mono animate-dropdown"
+            style={{ position: 'fixed', top: menuPos.top, bottom: menuPos.bottom, left: menuPos.left }}
+            className="z-[100] w-48 bg-zinc-950 border border-zinc-800 rounded-md shadow-2xl py-1 text-xs font-mono animate-dropdown"
           >
             <button
               type="button"
@@ -236,7 +269,8 @@ export const CalendarSidebar: React.FC<CalendarSidebarProps> = ({ onClose }) => 
                 </button>
               </>
             )}
-          </div>
+          </div>,
+          document.body
         )}
       </div>
     );
