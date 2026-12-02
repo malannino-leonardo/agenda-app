@@ -7,6 +7,7 @@ import { InteractiveBlobatar } from '../common/InteractiveBlobatar';
 import { NavigationModule } from '../../types';
 import { useApp } from '../../context/AppContext';
 import { getInputCaretCoordinates } from '../../lib/caret';
+import { LIMITS } from '../../lib/security';
 
 export const AuthModal: React.FC = () => {
   const { isAuthModalOpen, setIsAuthModalOpen, authModalMode, setAuthModalMode, signIn, signUp } = useAuth();
@@ -57,8 +58,13 @@ export const AuthModal: React.FC = () => {
       return;
     }
 
-    if (password.length < 8) {
-      setErrorMsg('Password must be at least 8 characters long.');
+    const minLength = authModalMode === 'signup' ? LIMITS.PASSWORD_MIN : LIMITS.PASSWORD_MIN_SIGNIN;
+    if (password.length < minLength) {
+      setErrorMsg(
+        authModalMode === 'signup'
+          ? `Password must be at least ${LIMITS.PASSWORD_MIN} characters long.`
+          : 'Please enter your password.'
+      );
       return;
     }
 

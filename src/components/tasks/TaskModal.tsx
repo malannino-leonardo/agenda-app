@@ -563,7 +563,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 
           {taskToEdit && creator && (
             <p className="text-[10px] font-mono text-zinc-500">
-              {t.cal.createdBy.replace('{name}', personName(creator))}
+              {t.cal.createdBy.replace('{name}', () => personName(creator))}
             </p>
           )}
 
@@ -605,7 +605,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       <ConfirmDialog
         isOpen={confirmDelete}
         title={t.common.delete}
-        message={t.cal.deleteTaskConfirm.replace('{title}', taskToEdit?.title || '')}
+        message={t.cal.deleteTaskConfirm.replace('{title}', () => taskToEdit?.title || '')}
         confirmLabel={t.common.delete}
         onCancel={() => setConfirmDelete(false)}
         onConfirm={() => {

@@ -59,6 +59,9 @@ export interface CalendarInvite {
   token: string;
   permission: CalendarPermission;
   revoked?: boolean;
+  expires_at?: string | null;
+  max_uses?: number | null;
+  use_count?: number;
   created_at: string;
 }
 

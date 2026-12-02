@@ -1,8 +1,13 @@
 /**
- * Rate Limiter for Client-Side Security & Brute-Force Protection
+ * Client-side rate limiter (UX friction only).
  *
- * Implements a robust sliding-window rate limiter with progressive lockouts.
- * Persists attempts across page refreshes using localStorage with in-memory fallback.
+ * THIS IS NOT A SECURITY CONTROL. State lives in localStorage / memory and anyone can clear it, edit
+ * it or simply call the Supabase API directly. It only slows down honest users who mistype. Real
+ * protection comes from the server: Supabase Auth rate limits and CAPTCHA (see
+ * docs/SUPABASE-AUTH-CHECKLIST.md) and the rate_limit_hit() checks in supabase/schema.sql.
+ *
+ * Implements a sliding-window rate limiter with progressive lockouts and persists attempts across
+ * page refreshes using localStorage with an in-memory fallback.
  */
 
 interface RateLimitRecord {

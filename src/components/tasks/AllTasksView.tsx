@@ -757,7 +757,7 @@ export const AllTasksView: React.FC = () => {
       <ConfirmDialog
         isOpen={Boolean(taskToDelete)}
         title={t.common.delete}
-        message={t.cal.deleteTaskConfirm.replace('{title}', taskToDelete?.title || '')}
+        message={t.cal.deleteTaskConfirm.replace('{title}', () => taskToDelete?.title || '')}
         confirmLabel={t.common.delete}
         onCancel={() => setTaskToDelete(null)}
         onConfirm={() => {
