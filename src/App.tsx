@@ -26,6 +26,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { NavigationModule } from './types';
+import { isSupabaseConfigured } from './lib/supabase';
 
 export const App: React.FC = () => {
   const { activeModule, setActiveModule } = useApp();
@@ -54,6 +55,16 @@ export const App: React.FC = () => {
   ];
 
   const renderContent = () => {
+    // A production build without Supabase has no authentication: never fall back to the demo app
+    if (!isSupabaseConfigured && !import.meta.env.DEV) {
+      return (
+        <div className="flex-1 flex flex-col items-center justify-center min-h-[50vh] gap-2 px-6 text-center">
+          <h1 className="text-lg font-medium text-zinc-100">{t.auth.notConfiguredTitle}</h1>
+          <p className="text-xs text-zinc-400 font-mono max-w-md">{t.auth.notConfiguredBody}</p>
+        </div>
+      );
+    }
+
     // Universal legal and 404 routes accessible to everyone
     if (activeModule === 'privacy') return <PrivacyPolicyPage />;
     if (activeModule === 'terms') return <TermsOfServicePage />;

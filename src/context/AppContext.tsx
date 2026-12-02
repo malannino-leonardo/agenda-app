@@ -36,6 +36,9 @@ import {
   sanitizeCalendarPatch,
   isValidInviteToken,
   cleanEmail,
+  cleanLine,
+  cleanMultiline,
+  LIMITS,
   safeColor,
 } from '../lib/security';
 import { buildTaskTree } from '../lib/calendarUtils';
@@ -90,7 +93,11 @@ interface AppContextType {
   sharingAvailable: boolean;
   pendingInvites: PendingInvite[];
   inviteByEmail: (calendarId: string, email: string, permission: CalendarPermission) => Promise<CalendarInvite>;
-  createInviteLink: (calendarId: string, permission: CalendarPermission) => Promise<CalendarInvite>;
+  createInviteLink: (
+    calendarId: string,
+    permission: CalendarPermission,
+    expiresDays?: number
+  ) => Promise<CalendarInvite>;
   revokeInvite: (calendarId: string, inviteId: string) => Promise<void>;
   updateMemberPermission: (calendarId: string, memberId: string, permission: CalendarPermission) => Promise<void>;
   removeMember: (calendarId: string, memberId: string) => Promise<void>;
@@ -260,6 +267,7 @@ const errorCode = (err: unknown): string => {
     'invite_expired',
     'invite_exhausted',
     'invite_email_mismatch',
+    'email_not_confirmed',
     'rate_limited',
   ];
   return known.find((k) => msg.includes(k)) || msg || 'unknown_error';
@@ -584,7 +592,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       if (tasksRes.error) console.warn('Notice loading tasks:', tasksRes.error.message);
       else if (tasksRes.data) {
-        const incoming = tasksRes.data as Task[];
+        // Re-clean text written by collaborators (homoglyph / bidi spoofing): defence in depth
+        const incoming = (tasksRes.data as Task[]).map((t) => ({
+          ...t,
+          title: cleanLine(t.title, LIMITS.TITLE),
+          description: t.description ? cleanMultiline(t.description, LIMITS.DESCRIPTION) : t.description,
+        }));
         setTasks((prev) => mergeTasks(incoming, prev));
       }
 
@@ -593,7 +606,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         console.warn('Notice loading calendars:', calsRes.error.message);
       } else if (calsRes.data) {
         // Colours end up in style attributes: accept plain hex only, even from the database
-        loadedCalendars = (calsRes.data as RawCalendar[]).map((c) => ({ ...c, color: safeColor(c.color) }));
+        loadedCalendars = (calsRes.data as RawCalendar[]).map((c) => ({
+          ...c,
+          name: cleanLine(c.name, LIMITS.NAME),
+          description: c.description ? cleanMultiline(c.description, 500) : c.description,
+          color: safeColor(c.color),
+        }));
         const hasOwned = loadedCalendars.some((c) => c.user_id === user.id);
         let skipCalendars = false;
         if (!hasOwned) {
@@ -638,7 +656,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       if (!invitesRes.error && Array.isArray(invitesRes.data)) {
         setPendingInvites(
-          (invitesRes.data as PendingInvite[]).map((inv) => ({ ...inv, color: safeColor(inv.color) }))
+          (invitesRes.data as PendingInvite[]).map((inv) => ({
+            ...inv,
+            calendar_name: cleanLine(inv.calendar_name, LIMITS.NAME),
+            owner_name: cleanLine(inv.owner_name, LIMITS.NAME),
+            color: safeColor(inv.color),
+          }))
         );
       }
 
@@ -657,7 +680,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           .select('id, full_name, email, avatar_url')
           .in('id', Array.from(needed));
         if (profileRows && seq === fetchSeqRef.current) {
-          setProfileMap(Object.fromEntries((profileRows as PersonProfile[]).map((p) => [p.id, p])));
+          setProfileMap(
+            Object.fromEntries(
+              (profileRows as PersonProfile[]).map((p) => [
+                p.id,
+                { ...p, full_name: cleanLine(p.full_name, LIMITS.NAME), email: cleanEmail(p.email) || null },
+              ])
+            )
+          );
         }
       }
     } catch (err) {
@@ -924,7 +954,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const addTask = (rawData: Omit<Task, 'id' | 'created_at' | 'updated_at'>): string | null => {
     if (!requireUser() || !user) return null;
     if (!limited('action_task_create', RATE_LIMIT_CONFIGS.TASK_CREATE, 'tasks created')) return null;
-    const data = { ...rawData, ...sanitizeTaskPatch(rawData) };
+    const data = sanitizeTaskPatch(rawData);
     if (!data.title) {
       showToast('A task needs a title.', 'error');
       return null;
@@ -949,6 +979,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const newTask: Task = {
       ...data,
       id: newId,
+      title: data.title,
+      scope: data.scope ?? 'agenda',
+      status: data.status ?? 'pending',
+      priority: data.priority ?? 'medium',
+      order_index: data.order_index ?? 0,
       due_date: safeDueDate || undefined,
       due_time: data.due_time || undefined,
       calendar_id: calendarId || undefined,
@@ -1014,7 +1049,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // ---- clients / projects (unchanged behaviour) -------------------------------
   const addClient = (rawData: Omit<Client, 'id' | 'created_at' | 'updated_at'>) => {
     if (!limited('action_client_create', RATE_LIMIT_CONFIGS.CLIENT_CREATE, 'clients created')) return;
-    const data = { ...rawData, ...sanitizeClientPatch(rawData) } as typeof rawData;
+    const data = sanitizeClientPatch(rawData);
     if (!data.name) {
       showToast('A client needs a name.', 'error');
       return;
@@ -1023,7 +1058,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const newId = generateUUID();
     const now = new Date().toISOString();
-    const newClient: Client = { ...data, id: newId, user_id: user?.id, created_at: now, updated_at: now };
+    const newClient: Client = { ...data, name: data.name, currency: data.currency, id: newId, user_id: user?.id, created_at: now, updated_at: now };
     setClients((prev) => [newClient, ...prev]);
 
     if (isSupabaseConfigured && supabase && user) {
@@ -1088,7 +1123,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const addProject = (rawData: Omit<Project, 'id' | 'created_at' | 'updated_at'>) => {
     if (!limited('action_project_create', RATE_LIMIT_CONFIGS.PROJECT_CREATE, 'projects created')) return;
-    const data = { ...rawData, ...sanitizeProjectPatch(rawData) } as typeof rawData;
+    const data = sanitizeProjectPatch(rawData);
     if (!data.title) {
       showToast('A project needs a title.', 'error');
       return;
@@ -1099,6 +1134,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const safeDeadline = toSafeISODate(data.deadline);
     const newProject: Project = {
       ...data,
+      title: data.title,
+      budget: data.budget ?? 0,
+      quoted_price: data.quoted_price ?? 0,
+      invoiced_amount: data.invoiced_amount ?? 0,
+      status: data.status ?? 'pending',
       id: newId,
       deadline: safeDeadline || undefined,
       user_id: user?.id,
@@ -1334,7 +1374,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const createInvite = async (
     calendarId: string,
     permission: CalendarPermission,
-    email: string | null
+    email: string | null,
+    expiresDays?: number
   ): Promise<CalendarInvite> => {
     const client = requireSharing();
     const rl = consumeRateLimit('action_invite_create', RATE_LIMIT_CONFIGS.INVITE_CREATE);
@@ -1344,6 +1385,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       p_calendar: calendarId,
       p_permission: permission,
       p_email: email,
+      p_expires_days: expiresDays ?? 7,
     });
     if (error) throw new Error(errorCode(error));
     const invite = data as CalendarInvite;
@@ -1354,8 +1396,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const inviteByEmail = (calendarId: string, email: string, permission: CalendarPermission) =>
     createInvite(calendarId, permission, email.trim().toLowerCase());
 
-  const createInviteLink = (calendarId: string, permission: CalendarPermission) =>
-    createInvite(calendarId, permission, null);
+  const createInviteLink = (calendarId: string, permission: CalendarPermission, expiresDays?: number) =>
+    createInvite(calendarId, permission, null, expiresDays);
 
   const revokeInvite = async (calendarId: string, inviteId: string) => {
     const client = requireSharing();
@@ -1405,7 +1447,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const { data, error } = await supabase.rpc('get_invite_info', { p_token: token });
     if (error) return { valid: false, reason: errorCode(error) };
     const info = (data || { valid: false, reason: 'invite_invalid' }) as InviteInfo;
-    return info.valid ? { ...info, color: safeColor(info.color) } : info;
+    return info.valid
+      ? {
+          ...info,
+          calendar_name: cleanLine(info.calendar_name, LIMITS.NAME),
+          owner_name: cleanLine(info.owner_name, LIMITS.NAME),
+          color: safeColor(info.color),
+        }
+      : info;
   };
 
   const acceptInvite = async (token: string): Promise<string> => {

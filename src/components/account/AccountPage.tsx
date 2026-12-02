@@ -20,6 +20,7 @@ import { InteractiveBlobatar } from '../common/InteractiveBlobatar';
 import { useApp } from '../../context/AppContext';
 import { getInputCaretCoordinates } from '../../lib/caret';
 import { AppearanceSection } from './AppearanceSection';
+import { LIMITS } from '../../lib/security';
 
 export const AccountPage: React.FC = () => {
   const {
@@ -33,13 +34,14 @@ export const AccountPage: React.FC = () => {
     openSignIn,
   } = useAuth();
   const { t } = useTranslation();
-  const { setActiveModule } = useApp();
+  const { setActiveModule, showToast } = useApp();
 
   // Profile Form State
   const [name, setName] = useState(profile?.full_name || '');
   const [email, setEmail] = useState(profile?.email || user?.email || '');
   const [profileMsg, setProfileMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
+  const [emailPassword, setEmailPassword] = useState('');
 
   // Password Form State
   const [currentPassword, setCurrentPassword] = useState('');
@@ -52,6 +54,7 @@ export const AccountPage: React.FC = () => {
   // Delete Account Confirmation State
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [deleteConfirmationText, setDeleteConfirmationText] = useState('');
+  const [deletePassword, setDeletePassword] = useState('');
   const [deleteMsg, setDeleteMsg] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
@@ -91,8 +94,9 @@ export const AccountPage: React.FC = () => {
       }
 
       if (email.trim() && email.trim() !== (profile?.email || user?.email)) {
-        const { error } = await updateEmail(email.trim());
+        const { error } = await updateEmail(email.trim(), emailPassword);
         if (error) throw error;
+        setEmailPassword('');
       }
 
       setProfileMsg({ type: 'success', text: 'Profile updated successfully.' });
@@ -111,8 +115,11 @@ export const AccountPage: React.FC = () => {
     e.preventDefault();
     setPasswordMsg(null);
 
-    if (newPassword.length < 8) {
-      setPasswordMsg({ type: 'error', text: 'New password must be at least 8 characters.' });
+    if (newPassword.length < LIMITS.PASSWORD_MIN) {
+      setPasswordMsg({
+        type: 'error',
+        text: `New password must be at least ${LIMITS.PASSWORD_MIN} characters.`,
+      });
       return;
     }
 
@@ -132,6 +139,7 @@ export const AccountPage: React.FC = () => {
       if (error) throw error;
 
       setPasswordMsg({ type: 'success', text: 'Password successfully updated.' });
+      showToast(t.account.passwordOtherDevicesSignedOut, 'success');
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
@@ -151,18 +159,25 @@ export const AccountPage: React.FC = () => {
       setDeleteMsg("Type 'DELETE' to confirm.");
       return;
     }
+    if (!deletePassword) {
+      setDeleteMsg(t.account.confirmWithPassword);
+      return;
+    }
 
     setIsDeleting(true);
     setDeleteMsg(null);
 
     try {
-      const { error } = await deleteAccount();
+      const { error } = await deleteAccount(deletePassword);
       if (error) throw error;
 
       setIsDeleteModalOpen(false);
+      setDeletePassword('');
       setActiveModule('agenda');
     } catch (err: unknown) {
-      setDeleteMsg(err instanceof Error ? err.message : 'Failed to delete account.');
+      const message = (err as { message?: string } | null)?.message;
+      if (message?.includes('reauth_required')) setDeleteMsg(t.account.reauthRequired);
+      else setDeleteMsg(message || 'Failed to delete account.');
     } finally {
       setIsDeleting(false);
     }
@@ -355,6 +370,23 @@ export const AccountPage: React.FC = () => {
                 />
               </div>
 
+              {email.trim() !== (profile?.email || user.email || '') && (
+                <div>
+                  <label className="block text-xs font-mono uppercase text-zinc-400 mb-1.5">
+                    {t.account.currentPassword}
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    autoComplete="current-password"
+                    value={emailPassword}
+                    onChange={(e) => setEmailPassword(e.target.value)}
+                    className="w-full px-3 py-2 text-xs bg-zinc-950 border border-zinc-800 rounded text-zinc-100 focus:border-zinc-500 transition-colors font-mono"
+                  />
+                  <p className="mt-1.5 text-[11px] font-mono text-zinc-500">{t.account.emailChangePasswordHint}</p>
+                </div>
+              )}
+
               <div className="flex justify-end">
                 <button
                   type="submit"
@@ -515,6 +547,7 @@ export const AccountPage: React.FC = () => {
                 type="button"
                 onClick={() => {
                   setDeleteConfirmationText('');
+                  setDeletePassword('');
                   setDeleteMsg(null);
                   setIsDeleteModalOpen(true);
                 }}
@@ -552,6 +585,15 @@ export const AccountPage: React.FC = () => {
                 className="w-full px-3 py-2 text-xs font-mono uppercase bg-zinc-950 border border-zinc-800 rounded text-zinc-100 focus:border-red-500 transition-colors"
               />
 
+              <input
+                type="password"
+                autoComplete="current-password"
+                value={deletePassword}
+                onChange={(e) => setDeletePassword(e.target.value)}
+                placeholder={t.account.confirmWithPassword}
+                className="w-full px-3 py-2 text-xs font-mono bg-zinc-950 border border-zinc-800 rounded text-zinc-100 focus:border-red-500 transition-colors"
+              />
+
               {deleteMsg && (
                 <p className="text-xs text-red-400 font-mono">{deleteMsg}</p>
               )}
@@ -568,7 +610,7 @@ export const AccountPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleDeleteAccount}
-                  disabled={isDeleting || deleteConfirmationText.trim().toUpperCase() !== 'DELETE'}
+                  disabled={isDeleting || !deletePassword || deleteConfirmationText.trim().toUpperCase() !== 'DELETE'}
                   className="px-3 py-1.5 text-xs font-mono uppercase bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white rounded transition-colors"
                 >
                   {isDeleting ? t.common.loading : t.common.delete}

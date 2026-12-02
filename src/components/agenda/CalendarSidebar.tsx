@@ -396,7 +396,7 @@ export const CalendarSidebar: React.FC<CalendarSidebarProps> = ({ onClose }) => 
         message={
           toDelete
             ? t.cal.deleteCalendarConfirm
-                .replace('{name}', toDelete.name)
+                .replace('{name}', () => toDelete.name)
                 .replace('{count}', String(taskCount(toDelete.id)))
             : ''
         }
@@ -411,7 +411,7 @@ export const CalendarSidebar: React.FC<CalendarSidebarProps> = ({ onClose }) => 
       <ConfirmDialog
         isOpen={Boolean(toLeave)}
         title={t.cal.leaveCalendar}
-        message={toLeave ? t.cal.leaveCalendarConfirm.replace('{name}', toLeave.name) : ''}
+        message={toLeave ? t.cal.leaveCalendarConfirm.replace('{name}', () => toLeave.name) : ''}
         confirmLabel={t.cal.leave}
         onCancel={() => setToLeave(null)}
         onConfirm={() => {

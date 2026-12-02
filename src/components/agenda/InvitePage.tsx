@@ -49,6 +49,8 @@ export const InvitePage: React.FC = () => {
         return t.cal.inviteExhausted;
       case 'invite_email_mismatch':
         return t.cal.inviteWrongEmail;
+      case 'email_not_confirmed':
+        return t.cal.emailNotConfirmed;
       case 'sharing_unavailable':
         return t.cal.sharingNeedsCloud;
       case 'rate_limited':
@@ -132,7 +134,7 @@ export const InvitePage: React.FC = () => {
                 </h1>
                 <p className="text-xs font-mono text-zinc-400 mt-1 leading-relaxed">
                   {info.owner_name
-                    ? t.cal.invitedBy.replace('{name}', info.owner_name)
+                    ? t.cal.invitedBy.replace('{name}', () => info.owner_name ?? '')
                     : t.cal.invitedGeneric}
                 </p>
               </div>

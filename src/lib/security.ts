@@ -19,13 +19,19 @@ export const LIMITS = {
   PHONE: 32,
   DESCRIPTION: 5000,
   NOTES: 5000,
-  PASSWORD_MIN: 8,
+  /** Minimum for NEW passwords (sign-up, password change). */
+  PASSWORD_MIN: 12,
+  /** Sign-in must keep accepting passwords created under the old, shorter minimum. */
+  PASSWORD_MIN_SIGNIN: 1,
   PASSWORD_MAX: 128,
   MAX_MONEY: 1_000_000_000,
 } as const;
 
+// Control characters (except tab, LF, CR), soft hyphen (U+00AD), Mongolian vowel separator (U+180E),
+// zero-width and bidi marks (U+200B-U+200F), bidi embeddings/overrides (U+202A-U+202E), word joiner and
+// invisible operators / bidi isolates (U+2060-U+2069) and the BOM / zero-width no-break space (U+FEFF).
 // eslint-disable-next-line no-control-regex
-const CONTROL_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F‎‏‪-‮⁦-⁩]/g;
+export const CONTROL_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u00AD\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g;
 
 /**
  * Removes control characters and bidi-override characters (used for spoofing),
@@ -131,24 +137,65 @@ export const svgToImageSrc = (svg: string): string =>
 
 const TASK_STATUS = ['pending', 'in_progress', 'completed'] as const;
 const TASK_PRIORITY = ['low', 'medium', 'high'] as const;
-const TASK_SCOPE = ['projects', 'freelance', 'agenda'] as const;
+// Mirrors the database enum task_scope. The UI still passes the legacy value 'projects' for project
+// tasks; it is normalised to 'freelance' before validation (see sanitizeTaskPatch).
+const TASK_SCOPE = ['freelance', 'agenda'] as const;
 const PROJECT_STATUS = ['pending', 'in_progress', 'completed', 'archived'] as const;
 
 const oneOf = <T extends string>(v: unknown, allowed: readonly T[]): T | undefined =>
   typeof v === 'string' && (allowed as readonly string[]).includes(v) ? (v as T) : undefined;
 
-export const sanitizeTaskPatch = <T extends Partial<Task>>(input: T): T => {
-  const out: Partial<Task> = { ...input };
-  if ('title' in out) out.title = cleanLine(out.title, LIMITS.TITLE);
-  if ('description' in out) out.description = cleanMultiline(out.description, LIMITS.DESCRIPTION) || undefined;
-  if ('status' in out) out.status = oneOf(out.status, TASK_STATUS) ?? 'pending';
-  if ('priority' in out) out.priority = oneOf(out.priority, TASK_PRIORITY) ?? 'medium';
-  if ('scope' in out) out.scope = oneOf(out.scope, TASK_SCOPE) ?? 'agenda';
-  if ('due_time' in out) out.due_time = safeTime(out.due_time);
-  if ('duration_minutes' in out) out.duration_minutes = safeInt(out.duration_minutes, 1, 24 * 60);
-  if ('remind_before' in out) out.remind_before = safeInt(out.remind_before, 0, 7 * 24 * 60);
-  if ('order_index' in out) out.order_index = safeInt(out.order_index, -1_000_000, 1_000_000) ?? 0;
-  return out as T;
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+/** Returns the UUID (trimmed) or null when the value is not a well-formed UUID. */
+export const safeUuid = (value: unknown): string | null => {
+  if (typeof value !== 'string') return null;
+  const v = value.trim();
+  return UUID_REGEX.test(v) ? v : null;
+};
+
+// YYYY-MM-DD, optionally followed by THH:MM[:SS[.fff]] and a Z / +-HH:MM offset
+const ISO_REGEX =
+  /^(\d{4})-(\d{2})-(\d{2})(?:T([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d)(?:\.\d{1,9})?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)?)?$/;
+
+/**
+ * Strict ISO 8601 date / date-time parser. Returns the trimmed input when it is a real calendar
+ * date between 1970 and 2100, otherwise null.
+ */
+export const safeIsoDate = (value: unknown): string | null => {
+  if (typeof value !== 'string') return null;
+  const v = value.trim();
+  const m = ISO_REGEX.exec(v);
+  if (!m) return null;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  if (year < 1970 || year > 2100) return null;
+  const d = new Date(Date.UTC(year, month - 1, day));
+  if (d.getUTCFullYear() !== year || d.getUTCMonth() !== month - 1 || d.getUTCDate() !== day) return null;
+  return v;
+};
+
+/** Strict allow-list: unknown keys are dropped, every known key is validated. */
+export const sanitizeTaskPatch = (input: Partial<Task>): Partial<Task> => {
+  const out: Partial<Task> = {};
+  if ('title' in input) out.title = cleanLine(input.title, LIMITS.TITLE);
+  if ('description' in input) out.description = cleanMultiline(input.description, LIMITS.DESCRIPTION) || undefined;
+  if ('status' in input) out.status = oneOf(input.status, TASK_STATUS) ?? 'pending';
+  if ('priority' in input) out.priority = oneOf(input.priority, TASK_PRIORITY) ?? 'medium';
+  if ('scope' in input) {
+    const scope = (input.scope as string) === 'projects' ? 'freelance' : input.scope;
+    out.scope = oneOf(scope, TASK_SCOPE) ?? 'agenda';
+  }
+  if ('due_date' in input) out.due_date = safeIsoDate(input.due_date);
+  if ('due_time' in input) out.due_time = safeTime(input.due_time);
+  if ('duration_minutes' in input) out.duration_minutes = safeInt(input.duration_minutes, 1, 24 * 60);
+  if ('remind_before' in input) out.remind_before = safeInt(input.remind_before, 0, 7 * 24 * 60);
+  if ('order_index' in input) out.order_index = safeInt(input.order_index, -1_000_000, 1_000_000) ?? 0;
+  if ('parent_id' in input) out.parent_id = safeUuid(input.parent_id);
+  if ('project_id' in input) out.project_id = safeUuid(input.project_id);
+  if ('calendar_id' in input) out.calendar_id = safeUuid(input.calendar_id);
+  if ('completed_at' in input) out.completed_at = safeIsoDate(input.completed_at);
+  return out;
 };
 
 export const sanitizeClientPatch = <T extends Partial<Client>>(input: T): Partial<Client> => {
@@ -171,8 +218,8 @@ export const sanitizeProjectPatch = <T extends Partial<Project>>(input: T): Part
   if ('quoted_price' in input) out.quoted_price = safeMoney(input.quoted_price);
   if ('invoiced_amount' in input) out.invoiced_amount = safeMoney(input.invoiced_amount);
   if ('status' in input) out.status = oneOf(input.status, PROJECT_STATUS) ?? 'pending';
-  if ('client_id' in input) out.client_id = input.client_id;
-  if ('deadline' in input) out.deadline = input.deadline;
+  if ('client_id' in input) out.client_id = safeUuid(input.client_id) ?? undefined;
+  if ('deadline' in input) out.deadline = safeIsoDate(input.deadline) ?? undefined;
   return out;
 };
 

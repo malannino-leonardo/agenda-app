@@ -47,6 +47,7 @@ export const ShareCalendarModal: React.FC<ShareCalendarModalProps> = ({ isOpen, 
   const [email, setEmail] = useState('');
   const [emailPermission, setEmailPermission] = useState<CalendarPermission>('view');
   const [linkPermission, setLinkPermission] = useState<CalendarPermission>('view');
+  const [linkDays, setLinkDays] = useState(7);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
@@ -84,6 +85,7 @@ export const ShareCalendarModal: React.FC<ShareCalendarModalProps> = ({ isOpen, 
       already_member: t.cal.errAlreadyMember,
       invalid_email: t.cal.errInvalidEmail,
       forbidden: t.cal.errForbidden,
+      email_not_confirmed: t.cal.emailNotConfirmed,
       sharing_unavailable: t.cal.sharingNeedsCloud,
       rate_limited: t.account.rateLimitExceeded,
     };
@@ -114,11 +116,12 @@ export const ShareCalendarModal: React.FC<ShareCalendarModalProps> = ({ isOpen, 
 
   const mailtoFor = (token: string, to: string, permission: CalendarPermission) => {
     const url = buildInviteUrl(token);
-    const subject = t.cal.mailSubject.replace('{name}', calendar.name);
+    // Function replacers: String.replace would interpret $&, $' and $` in a plain replacement string
+    const subject = t.cal.mailSubject.replace('{name}', () => calendar.name);
     const body = t.cal.mailBody
-      .replace('{name}', calendar.name)
-      .replace('{access}', permission === 'edit' ? t.cal.canEdit.toLowerCase() : t.cal.canView.toLowerCase())
-      .replace('{url}', url);
+      .replace('{name}', () => calendar.name)
+      .replace('{access}', () => (permission === 'edit' ? t.cal.canEdit.toLowerCase() : t.cal.canView.toLowerCase()))
+      .replace('{url}', () => url);
     return safeMailto(to, { subject, body }) || '#';
   };
 
@@ -126,8 +129,8 @@ export const ShareCalendarModal: React.FC<ShareCalendarModalProps> = ({ isOpen, 
     const url = buildInviteUrl(token);
     try {
       await navigator.share({
-        title: t.cal.mailSubject.replace('{name}', calendar.name),
-        text: t.cal.shareText.replace('{name}', calendar.name),
+        title: t.cal.mailSubject.replace('{name}', () => calendar.name),
+        text: t.cal.shareText.replace('{name}', () => calendar.name),
         url,
       });
     } catch {
@@ -147,7 +150,7 @@ export const ShareCalendarModal: React.FC<ShareCalendarModalProps> = ({ isOpen, 
     try {
       const invite = await inviteByEmail(calendar.id, clean, emailPermission);
       setEmail('');
-      showToast(t.cal.inviteCreated.replace('{email}', clean), 'success');
+      showToast(t.cal.inviteCreated.replace('{email}', () => clean), 'success');
       // Open the visitor's mail client with the link prefilled: the invite also shows up in-app on login
       openExternal(mailtoFor(invite.token, clean, emailPermission));
     } catch (err) {
@@ -161,7 +164,7 @@ export const ShareCalendarModal: React.FC<ShareCalendarModalProps> = ({ isOpen, 
     setError(null);
     setBusy(true);
     try {
-      await createInviteLink(calendar.id, linkPermission);
+      await createInviteLink(calendar.id, linkPermission, linkDays);
     } catch (err) {
       setError(translateError(err));
     } finally {
@@ -209,7 +212,7 @@ export const ShareCalendarModal: React.FC<ShareCalendarModalProps> = ({ isOpen, 
           <div className="flex items-center gap-2 min-w-0">
             <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: calendar.color }} />
             <h3 className="text-xs sm:text-sm font-semibold tracking-wide text-zinc-100 uppercase font-mono truncate">
-              {isOwner ? t.cal.shareTitle.replace('{name}', calendar.name) : calendar.name}
+              {isOwner ? t.cal.shareTitle.replace('{name}', () => calendar.name) : calendar.name}
             </h3>
           </div>
           <button
@@ -314,6 +317,14 @@ export const ShareCalendarModal: React.FC<ShareCalendarModalProps> = ({ isOpen, 
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-[10px] text-zinc-500 leading-relaxed">
                         {linkPermission === 'edit' ? t.cal.linkHintEdit : t.cal.linkHintView}
+                        {linkInvite.expires_at && (
+                          <>
+                            {' '}
+                            {t.cal.linkExpires.replace('{date}', () =>
+                              new Date(linkInvite.expires_at as string).toLocaleDateString()
+                            )}
+                          </>
+                        )}
                       </p>
                       <button
                         type="button"
@@ -325,6 +336,21 @@ export const ShareCalendarModal: React.FC<ShareCalendarModalProps> = ({ isOpen, 
                     </div>
                   </div>
                 ) : (
+                  <div className="space-y-2">
+                  <label className="flex items-center justify-between gap-2 text-[11px] text-zinc-400">
+                    <span>{t.cal.linkValidity}</span>
+                    <select
+                      value={linkDays}
+                      onChange={(e) => setLinkDays(Number(e.target.value))}
+                      className="px-2.5 py-1 bg-zinc-900 border border-zinc-800 rounded text-zinc-200 focus:border-zinc-500 transition-colors text-xs"
+                    >
+                      {[1, 7, 30].map((d) => (
+                        <option key={d} value={d}>
+                          {d === 1 ? t.cal.linkValidityOne : t.cal.linkValidityMany.replace('{n}', String(d))}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                   <button
                     type="button"
                     disabled={busy}
@@ -334,6 +360,7 @@ export const ShareCalendarModal: React.FC<ShareCalendarModalProps> = ({ isOpen, 
                     <Link2 className="w-3.5 h-3.5" />
                     {linkPermission === 'edit' ? t.cal.createEditLink : t.cal.createViewLink}
                   </button>
+                  </div>
                 )}
               </div>
             </>
