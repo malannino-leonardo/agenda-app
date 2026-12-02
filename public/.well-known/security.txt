@@ -1,0 +1,5 @@
+# TODO(owner): replace with a real contact address, e.g. Contact: mailto:security@your-domain.example
+Contact: TODO-OWNER-MUST-PROVIDE-A-SECURITY-CONTACT
+# TODO(owner): set to a date no more than one year ahead (ISO 8601), e.g. 2027-12-02T00:00:00.000Z
+Expires: TODO-OWNER-MUST-SET-EXPIRY-DATE
+Preferred-Languages: en, it

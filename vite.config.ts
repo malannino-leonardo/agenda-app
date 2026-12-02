@@ -20,7 +20,10 @@ const pinSupabaseConnectSrc = (supabaseUrl: string | undefined): Plugin => ({
     } catch {
       origin = null;
     }
-    if (!origin || origin.protocol !== 'https:' || origin.hostname.includes('your-project-ref')) return [];
+    // apply: 'build' means this only ever runs for builds. Never skip the pin silently.
+    if (!origin || origin.protocol !== 'https:' || origin.hostname.includes('your-project-ref')) {
+      throw new Error('Cannot pin the CSP connect-src: VITE_SUPABASE_URL is not a valid https URL.');
+    }
     const host = origin.host;
     return [
       {
@@ -35,8 +38,25 @@ const pinSupabaseConnectSrc = (supabaseUrl: string | undefined): Plugin => ({
   },
 });
 
+/** Production builds must never ship without a real Supabase project (no demo-auth fallback). */
+const assertProductionEnv = (env: Record<string, string>): void => {
+  const url = env.VITE_SUPABASE_URL;
+  const key = env.VITE_SUPABASE_ANON_KEY;
+  const problems: string[] = [];
+  if (!url || !url.startsWith('https://') || url.includes('your-project-ref')) {
+    problems.push('VITE_SUPABASE_URL must be set to your https Supabase project URL');
+  }
+  if (!key || key.includes('your-anon-key')) {
+    problems.push('VITE_SUPABASE_ANON_KEY must be set to your project anon key');
+  }
+  if (problems.length) {
+    throw new Error(`Production build blocked:\n - ${problems.join('\n - ')}`);
+  }
+};
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_');
+  if (mode === 'production') assertProductionEnv(env);
   return {
     plugins: [react(), pinSupabaseConnectSrc(env.VITE_SUPABASE_URL)],
     resolve: {
@@ -46,7 +66,8 @@ export default defineConfig(({ mode }) => {
     },
     server: {
       port: 5173,
-      host: true,
+      // Not exposed on the local network by default; pass --host explicitly when LAN access is needed
+      host: false,
     },
     build: {
       // Never ship source maps (they would expose the full source in production)

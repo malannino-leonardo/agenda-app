@@ -176,7 +176,7 @@ export const PlatformPresentation: React.FC = () => {
           <a
             href="https://blobatar.dev"
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
             className="hover:text-zinc-400 text-[10px] text-zinc-600 transition-colors"
           >
             avatar engine: blobatar.dev

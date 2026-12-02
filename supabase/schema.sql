@@ -1036,3 +1036,493 @@ revoke execute on function
     public.jwt_confirmed_email(), public.guard_write_rate(), public.protect_membership()
 from public, anon, authenticated;
 grant execute on function public.decline_calendar_invite(text) to authenticated;
+
+
+-- ------------------------------------------------------------------------------
+-- 15. AUDIT FIXES (idempotent; safe to re-run)
+--     Each block below is also available as a standalone file in supabase/migrations/.
+--     F1 invite expiry, F2 re-auth on delete, F5 created_at guard, F6 rate-limit hardening,
+--     X4 text sanitising + constraint validation.
+-- ------------------------------------------------------------------------------
+
+-- >>> 20261202000001_f1_invite_expiry.sql
+-- F1: invite links expire and have bounded uses; unconfirmed accounts cannot accept invites.
+-- Idempotent. The old 3-argument signature is dropped so named-argument RPC calls are not ambiguous.
+
+drop function if exists public.create_calendar_invite(uuid, text, text);
+
+create or replace function public.create_calendar_invite(
+    p_calendar uuid,
+    p_permission text,
+    p_email text default null,
+    p_expires_days integer default 7,
+    p_max_uses integer default null
+)
+returns public.calendar_invites
+language plpgsql security definer set search_path = public as $$
+declare
+    v_email text := nullif(lower(trim(coalesce(p_email, ''))), '');
+    v_days integer := least(30, greatest(1, coalesce(p_expires_days, 7)));
+    v_max integer;
+    inv public.calendar_invites;
+begin
+    if auth.uid() is null then raise exception 'not_authenticated'; end if;
+    perform public.rate_limit_hit('create_invite:' || auth.uid()::text, 30, interval '1 minute');
+    if p_permission not in ('view', 'edit') then raise exception 'invalid_permission'; end if;
+    if not exists (select 1 from public.calendars where id = p_calendar and user_id = auth.uid()) then
+        raise exception 'forbidden';
+    end if;
+
+    -- Link invites: 25 uses by default, 1..100 when requested. E-mail invites are single use.
+    if v_email is null then
+        v_max := least(100, greatest(1, coalesce(p_max_uses, 25)));
+    else
+        v_max := 1;
+    end if;
+
+    if v_email is not null then
+        if v_email !~ '^[^\s@]+@[^\s@]+\.[^\s@]+$' then raise exception 'invalid_email'; end if;
+        if exists (
+            select 1 from public.calendar_members m
+              join public.profiles p on p.id = m.user_id
+             where m.calendar_id = p_calendar and lower(p.email) = v_email
+        ) then
+            raise exception 'already_member';
+        end if;
+
+        update public.calendar_invites
+           set permission = p_permission,
+               expires_at = now() + make_interval(days => v_days)
+         where calendar_id = p_calendar and lower(email) = v_email and not revoked
+        returning * into inv;
+        if found then return inv; end if;
+    end if;
+
+    insert into public.calendar_invites (calendar_id, email, permission, created_by, expires_at, max_uses)
+    values (p_calendar, v_email, p_permission, auth.uid(), now() + make_interval(days => v_days), v_max)
+    returning * into inv;
+    return inv;
+end;
+$$;
+
+-- Owners can also insert directly (RLS "for all"): apply the same defaults and clamp.
+create or replace function public.calendar_invites_defaults()
+returns trigger
+language plpgsql set search_path = public as $$
+begin
+    if new.expires_at is null then
+        new.expires_at := now() + interval '7 days';
+    end if;
+    new.expires_at := least(new.expires_at, now() + interval '30 days');
+    if new.email is null and new.max_uses is null then
+        new.max_uses := 25;
+    end if;
+    return new;
+end;
+$$;
+
+drop trigger if exists calendar_invites_defaults on public.calendar_invites;
+create trigger calendar_invites_defaults before insert on public.calendar_invites
+    for each row execute function public.calendar_invites_defaults();
+
+-- Accepting requires a confirmed e-mail for every invite, not only restricted ones.
+create or replace function public.accept_calendar_invite(p_token text)
+returns uuid
+language plpgsql security definer set search_path = public as $$
+declare
+    inv public.calendar_invites;
+    cal public.calendars;
+    v_email text := public.jwt_confirmed_email();
+    v_existing text;
+begin
+    if auth.uid() is null then raise exception 'not_authenticated'; end if;
+    if v_email = '' then raise exception 'email_not_confirmed'; end if;
+    perform public.rate_limit_hit('accept_invite:' || auth.uid()::text, 20, interval '1 minute');
+    if p_token is null or p_token !~ '^[A-Za-z0-9_-]{16,128}$' then raise exception 'invite_invalid'; end if;
+
+    select * into inv from public.calendar_invites where token = p_token for update;
+    if not found or inv.revoked then raise exception 'invite_invalid'; end if;
+    if inv.expires_at is not null and inv.expires_at < now() then raise exception 'invite_expired'; end if;
+    if inv.max_uses is not null and inv.use_count >= inv.max_uses then raise exception 'invite_exhausted'; end if;
+
+    select * into cal from public.calendars where id = inv.calendar_id;
+    if cal.user_id = auth.uid() then return cal.id; end if;
+
+    if inv.email is not null and lower(inv.email) <> v_email then
+        raise exception 'invite_email_mismatch';
+    end if;
+
+    select permission into v_existing from public.calendar_members
+     where calendar_id = cal.id and user_id = auth.uid();
+
+    if v_existing is null then
+        insert into public.calendar_members (calendar_id, user_id, permission)
+        values (cal.id, auth.uid(), inv.permission);
+    elsif v_existing = 'view' and inv.permission = 'edit' then
+        update public.calendar_members set permission = 'edit'
+         where calendar_id = cal.id and user_id = auth.uid();
+    end if;
+
+    if inv.email is not null then
+        delete from public.calendar_invites where id = inv.id;
+    else
+        update public.calendar_invites set use_count = use_count + 1 where id = inv.id;
+    end if;
+
+    return cal.id;
+end;
+$$;
+
+revoke execute on function
+    public.create_calendar_invite(uuid, text, text, integer, integer),
+    public.calendar_invites_defaults()
+from public, anon, authenticated;
+grant execute on function public.create_calendar_invite(uuid, text, text, integer, integer) to authenticated;
+grant execute on function public.accept_calendar_invite(text) to authenticated;
+
+-- >>> 20261202000002_f2_reauth_delete.sql
+-- F2: deleting an account requires a recent sign-in (<= 5 minutes).
+-- The sign-in time comes from the JWT "amr" claim ([{"method":"password","timestamp":<unix>}]).
+-- Fallback when the claim is absent: the creation time of the session named by the JWT "session_id"
+-- claim (auth.sessions.created_at is not touched by token refresh). Documented in SECURITY-FIX-REPORT.md.
+create or replace function public.delete_user_account()
+returns void
+language plpgsql security definer set search_path = public as $$
+declare
+    v_ts bigint;
+begin
+    if auth.uid() is null then raise exception 'not_authenticated'; end if;
+
+    begin
+        v_ts := (auth.jwt() -> 'amr' -> 0 ->> 'timestamp')::bigint;
+    exception when others then
+        v_ts := null;
+    end;
+
+    if v_ts is null then
+        select extract(epoch from s.created_at)::bigint into v_ts
+          from auth.sessions s
+         where s.id = nullif(auth.jwt() ->> 'session_id', '')::uuid
+           and s.user_id = auth.uid();
+    end if;
+
+    if v_ts is null or extract(epoch from now()) - v_ts > 300 then
+        raise exception 'reauth_required';
+    end if;
+
+    perform public.rate_limit_hit('delete_account:' || auth.uid()::text, 3, interval '1 hour');
+    delete from auth.users where id = auth.uid();
+end;
+$$;
+
+revoke execute on function public.delete_user_account() from public, anon, authenticated;
+grant execute on function public.delete_user_account() to authenticated;
+
+-- >>> 20261202000003_f5_created_at_guard.sql
+-- F5: the per-minute insert limit counts rows by created_at, which a client could back-date.
+-- Force the server clock before counting. Applies to tasks, clients, projects and calendars.
+create or replace function public.guard_user_insert()
+returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+    v_per_minute integer;
+    v_total integer;
+    v_recent integer;
+    v_count integer;
+begin
+    -- Only throttle end users; migrations / service role (no JWT subject) are exempt
+    if auth.uid() is null then return new; end if;
+
+    new.created_at := now();
+
+    v_per_minute := tg_argv[0]::integer;
+    v_total := tg_argv[1]::integer;
+
+    execute format(
+        'select count(*) from public.%I where user_id = $1 and created_at > now() - interval ''1 minute''',
+        tg_table_name
+    ) into v_recent using new.user_id;
+    if v_recent >= v_per_minute then raise exception 'rate_limited'; end if;
+
+    execute format('select count(*) from public.%I where user_id = $1', tg_table_name)
+        into v_count using new.user_id;
+    if v_count >= v_total then raise exception 'quota_exceeded'; end if;
+
+    return new;
+end;
+$$;
+
+revoke execute on function public.guard_user_insert() from public, anon, authenticated;
+
+-- >>> 20261202000004_f6_rate_limit_hardening.sql
+-- F6: anonymous rate limit must not trust a client-controlled X-Forwarded-For entry.
+-- Order: cf-connecting-ip, x-real-ip, LAST x-forwarded-for entry (appended by the trusted proxy).
+-- The order must be confirmed against the live project (see SECURITY-FIX-REPORT.md).
+create or replace function public.request_client_key()
+returns text
+language plpgsql stable set search_path = public as $$
+declare
+    h json;
+    ip text;
+begin
+    begin
+        h := nullif(current_setting('request.headers', true), '')::json;
+    exception when others then
+        h := null;
+    end;
+    ip := coalesce(
+        nullif(trim(coalesce(h ->> 'cf-connecting-ip', '')), ''),
+        nullif(trim(coalesce(h ->> 'x-real-ip', '')), ''),
+        nullif(trim(regexp_replace(coalesce(h ->> 'x-forwarded-for', ''), '^.*,', '')), ''),
+        'unknown'
+    );
+    if ip !~ '^[0-9a-fA-F:.]{3,45}$' then return 'unknown'; end if;
+    return ip;
+end;
+$$;
+
+-- Hard cap on p_max (defensive); keeps the probabilistic cleanup as a fallback to pg_cron.
+create or replace function public.rate_limit_hit(p_key text, p_max integer, p_window interval)
+returns void
+language plpgsql security definer set search_path = public as $$
+declare
+    v_count integer;
+begin
+    if p_max is null or p_max > 1000 then
+        raise exception 'invalid_rate_limit';
+    end if;
+
+    if random() < 0.02 then
+        delete from public.rate_limit_events where created_at < now() - interval '1 day';
+    end if;
+
+    select count(*) into v_count
+      from public.rate_limit_events
+     where key = p_key and created_at > now() - p_window;
+
+    if v_count >= p_max then
+        raise exception 'rate_limited';
+    end if;
+
+    insert into public.rate_limit_events (key) values (p_key);
+end;
+$$;
+
+-- Requests with no usable address share one bucket: give it a much higher global limit.
+create or replace function public.get_invite_info(p_token text)
+returns json
+language plpgsql volatile security definer set search_path = public as $$
+declare
+    inv public.calendar_invites;
+    cal public.calendars;
+    v_owner text;
+    v_key text := public.request_client_key();
+begin
+    perform public.rate_limit_hit(
+        'invite_info:' || v_key,
+        case when v_key = 'unknown' then 300 else 30 end,
+        interval '1 minute'
+    );
+    if p_token is null or p_token !~ '^[A-Za-z0-9_-]{16,128}$' then
+        return json_build_object('valid', false, 'reason', 'invite_invalid');
+    end if;
+    select * into inv from public.calendar_invites where token = p_token;
+    if not found then return json_build_object('valid', false, 'reason', 'invite_invalid'); end if;
+    if inv.revoked then return json_build_object('valid', false, 'reason', 'invite_invalid'); end if;
+    if inv.expires_at is not null and inv.expires_at < now() then
+        return json_build_object('valid', false, 'reason', 'invite_expired');
+    end if;
+    if inv.max_uses is not null and inv.use_count >= inv.max_uses then
+        return json_build_object('valid', false, 'reason', 'invite_exhausted');
+    end if;
+
+    select * into cal from public.calendars where id = inv.calendar_id;
+    select coalesce(nullif(p.full_name, ''), split_part(p.email, '@', 1)) into v_owner
+      from public.profiles p where p.id = cal.user_id;
+
+    return json_build_object(
+        'valid', true,
+        'calendar_name', cal.name,
+        'color', cal.color,
+        'owner_name', coalesce(v_owner, ''),
+        'permission', inv.permission,
+        'restricted', inv.email is not null
+    );
+end;
+$$;
+
+revoke execute on function public.request_client_key(), public.rate_limit_hit(text, integer, interval)
+    from public, anon, authenticated;
+grant execute on function public.get_invite_info(text) to anon, authenticated;
+
+-- Deterministic hourly cleanup (pg_cron). Skipped with a notice where the extension is unavailable.
+do $$
+begin
+    create extension if not exists pg_cron;
+    perform cron.schedule(
+        'rate_limit_events_cleanup',
+        '0 * * * *',
+        $job$delete from public.rate_limit_events where created_at < now() - interval '1 day'$job$
+    );
+exception when others then
+    raise notice 'pg_cron not available (%), relying on probabilistic cleanup', sqlerrm;
+end $$;
+
+-- >>> 20261202000005_x4_sanitize_and_validate.sql
+-- X4.6 / X4.7: server-side stripping of control, zero-width and bidi characters in name-like fields,
+-- one-time cleanup of legacy rows, then VALIDATE the NOT VALID constraints from section 13c.
+-- Idempotent. The cleanup and validation run in one transaction (a single DO block); the number of
+-- rows changed by each statement is reported with RAISE NOTICE.
+
+-- Removes control characters, zero-width characters (U+200B..U+200F, U+2060..U+2069, U+FEFF, U+180E),
+-- bidi embeddings/overrides (U+202A..U+202E) and the soft hyphen (U+00AD).
+create or replace function public.strip_invisible(p_value text)
+returns text
+language sql immutable parallel safe set search_path = public as $$
+    select regexp_replace(
+        p_value,
+        '[[:cntrl:]­᠎​-‏‪-‮⁠-⁩﻿]',
+        '',
+        'g'
+    );
+$$;
+
+create or replace function public.sanitize_text_fields()
+returns trigger
+language plpgsql set search_path = public as $$
+begin
+    if tg_table_name = 'profiles' then
+        new.full_name := public.strip_invisible(new.full_name);
+    elsif tg_table_name = 'clients' then
+        new.name := public.strip_invisible(new.name);
+        new.company := public.strip_invisible(new.company);
+    elsif tg_table_name = 'projects' or tg_table_name = 'tasks' then
+        new.title := public.strip_invisible(new.title);
+    elsif tg_table_name = 'calendars' then
+        new.name := public.strip_invisible(new.name);
+    end if;
+    return new;
+end;
+$$;
+
+do $$
+declare
+    t text;
+begin
+    foreach t in array array['profiles', 'clients', 'projects', 'tasks', 'calendars'] loop
+        execute format('drop trigger if exists sanitize_text_fields on public.%I', t);
+        execute format(
+            'create trigger sanitize_text_fields before insert or update on public.%I
+                 for each row execute function public.sanitize_text_fields()',
+            t
+        );
+    end loop;
+end $$;
+
+revoke execute on function public.strip_invisible(text), public.sanitize_text_fields()
+    from public, anon, authenticated;
+
+-- One-time cleanup + validation (single transaction)
+do $$
+declare
+    n bigint;
+begin
+    update public.profiles
+       set full_name = left(btrim(public.strip_invisible(coalesce(full_name, ''))), 120),
+           email = case when char_length(email) > 254 then null else email end,
+           avatar_url = case
+               when coalesce(avatar_url, '') = '' then avatar_url
+               when char_length(avatar_url) <= 2048 and avatar_url ~* '^https://' then avatar_url
+               else '' end
+     where char_length(coalesce(full_name, '')) > 120
+        or full_name is distinct from left(btrim(public.strip_invisible(coalesce(full_name, ''))), 120)
+        or char_length(coalesce(email, '')) > 254
+        or (coalesce(avatar_url, '') <> '' and not (char_length(avatar_url) <= 2048 and avatar_url ~* '^https://'));
+    get diagnostics n = row_count;
+    raise notice 'profiles cleaned: % rows', n;
+
+    update public.clients
+       set name = coalesce(nullif(left(btrim(public.strip_invisible(name)), 120), ''), 'Unnamed'),
+           company = left(btrim(public.strip_invisible(company)), 120),
+           email = case
+               when email is null or email = '' then email
+               when char_length(email) <= 254 and email ~ '^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$' then email
+               else null end,
+           phone = left(phone, 32),
+           notes = left(notes, 5000),
+           hourly_rate = greatest(coalesce(hourly_rate, 0), 0),
+           currency = case when coalesce(currency, 'EUR') ~ '^[A-Za-z]{3}$' then currency else 'EUR' end
+     where not (
+           char_length(name) between 1 and 120
+       and char_length(coalesce(company, '')) <= 120
+       and char_length(coalesce(email, '')) <= 254
+       and (coalesce(email, '') = '' or email ~ '^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$')
+       and char_length(coalesce(phone, '')) <= 32
+       and char_length(coalesce(notes, '')) <= 5000
+       and coalesce(hourly_rate, 0) >= 0
+       and coalesce(currency, 'EUR') ~ '^[A-Za-z]{3}$'
+     ) or name is distinct from public.strip_invisible(name)
+       or company is distinct from public.strip_invisible(company);
+    get diagnostics n = row_count;
+    raise notice 'clients cleaned: % rows', n;
+
+    update public.projects
+       set title = coalesce(nullif(left(btrim(public.strip_invisible(title)), 200), ''), 'Untitled'),
+           description = left(description, 5000),
+           budget = greatest(coalesce(budget, 0), 0),
+           quoted_price = greatest(coalesce(quoted_price, 0), 0),
+           invoiced_amount = greatest(coalesce(invoiced_amount, 0), 0)
+     where not (
+           char_length(title) between 1 and 200
+       and char_length(coalesce(description, '')) <= 5000
+       and coalesce(budget, 0) >= 0 and coalesce(quoted_price, 0) >= 0 and coalesce(invoiced_amount, 0) >= 0
+     ) or title is distinct from public.strip_invisible(title);
+    get diagnostics n = row_count;
+    raise notice 'projects cleaned: % rows', n;
+
+    update public.tasks
+       set title = coalesce(nullif(left(btrim(public.strip_invisible(title)), 200), ''), 'Untitled'),
+           description = left(description, 5000),
+           due_time = case when due_time ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' then due_time else null end,
+           duration_minutes = case when duration_minutes between 1 and 1440 then duration_minutes else null end,
+           remind_before = case when remind_before between 0 and 10080 then remind_before else null end,
+           order_index = least(1000000, greatest(-1000000, order_index))
+     where not (
+           char_length(title) between 1 and 200
+       and char_length(coalesce(description, '')) <= 5000
+       and (due_time is null or due_time ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$')
+       and (duration_minutes is null or duration_minutes between 1 and 1440)
+       and (remind_before is null or remind_before between 0 and 10080)
+       and order_index between -1000000 and 1000000
+     ) or title is distinct from public.strip_invisible(title);
+    get diagnostics n = row_count;
+    raise notice 'tasks cleaned: % rows', n;
+
+    update public.calendars
+       set name = coalesce(nullif(left(btrim(public.strip_invisible(name)), 120), ''), 'Untitled'),
+           description = left(description, 500),
+           color = case when coalesce(color, '#6366f1') ~ '^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$' then color else '#6366f1' end
+     where not (
+           char_length(name) between 1 and 120
+       and char_length(coalesce(description, '')) <= 500
+       and coalesce(color, '#6366f1') ~ '^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$'
+     ) or name is distinct from public.strip_invisible(name);
+    get diagnostics n = row_count;
+    raise notice 'calendars cleaned: % rows', n;
+
+    -- An over-long e-mail cannot be nulled (that would turn the invite into an open link): drop the invite.
+    delete from public.calendar_invites where char_length(coalesce(email, '')) > 254;
+    get diagnostics n = row_count;
+    raise notice 'calendar_invites deleted (e-mail too long): % rows', n;
+
+    update public.calendar_invites set max_uses = 1 where max_uses is not null and max_uses <= 0;
+    get diagnostics n = row_count;
+    raise notice 'calendar_invites max_uses fixed: % rows', n;
+
+    alter table public.profiles validate constraint profiles_len_chk;
+    alter table public.clients validate constraint clients_valid_chk;
+    alter table public.projects validate constraint projects_valid_chk;
+    alter table public.tasks validate constraint tasks_valid_chk;
+    alter table public.calendars validate constraint calendars_valid_chk;
+    alter table public.calendar_invites validate constraint calendar_invites_valid_chk;
+end $$;

@@ -265,7 +265,7 @@ export const ProjectTasksPanel: React.FC<ProjectTasksPanelProps> = ({ projectId,
         message={
           toDelete && toDelete.ids.length > 1
             ? t.cal.deleteSelectedConfirm.replace('{n}', String(toDelete.ids.length))
-            : t.cal.deleteTaskConfirm.replace('{title}', toDelete?.title || '')
+            : t.cal.deleteTaskConfirm.replace('{title}', () => toDelete?.title || '')
         }
         confirmLabel={t.common.delete}
         onCancel={() => setToDelete(null)}

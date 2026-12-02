@@ -179,6 +179,14 @@ export interface Translations {
     namePlaceholder: string;
     rateLimitExceeded: string;
     rateLimitCooldown: (seconds: number) => string;
+    passwordOtherDevicesSignedOut: string;
+    confirmWithPassword: string;
+    emailChangePasswordHint: string;
+    reauthRequired: string;
+  };
+  auth: {
+    notConfiguredTitle: string;
+    notConfiguredBody: string;
   };
   appearance: {
     title: string;
@@ -351,6 +359,11 @@ export interface Translations {
     inviteExpired: string;
     inviteExhausted: string;
     inviteWrongEmail: string;
+    emailNotConfirmed: string;
+    linkValidity: string;
+    linkValidityOne: string;
+    linkValidityMany: string;
+    linkExpires: string;
     goToApp: string;
     allDay: string;
     addActivity: string;
