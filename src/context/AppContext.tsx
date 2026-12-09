@@ -500,6 +500,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return false;
   };
 
+  const isDeleting = (id: string): boolean => isProtected(id) && Boolean(inflightRef.current.get(id)?.deleted);
+
   const beginWrite = (ids: string[], deleted = false) => {
     ids.forEach((id) => {
       const m = inflightRef.current.get(id);
@@ -588,12 +590,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       else if (clientsRes.data) setClients(clientsRes.data as Client[]);
 
       if (projectsRes.error) console.warn('Notice loading projects:', projectsRes.error.message);
-      else if (projectsRes.data) setProjects(projectsRes.data as Project[]);
+      else if (projectsRes.data) setProjects((projectsRes.data as Project[]).filter((p) => !isDeleting(p.id)));
 
       if (tasksRes.error) console.warn('Notice loading tasks:', tasksRes.error.message);
       else if (tasksRes.data) {
         // Re-clean text written by collaborators (homoglyph / bidi spoofing): defence in depth
-        const incoming = (tasksRes.data as Task[]).map((t) => ({
+        const incoming = (tasksRes.data as Task[]).filter((t) => !t.project_id || !isDeleting(t.project_id)).map((t) => ({
           ...t,
           title: cleanLine(t.title, LIMITS.TITLE),
           description: t.description ? cleanMultiline(t.description, LIMITS.DESCRIPTION) : t.description,
@@ -1195,18 +1197,33 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const deleteProject = (id: string) => {
     if (!limited('action_entity_delete', RATE_LIMIT_CONFIGS.ENTITY_DELETE, 'deletions')) return;
+    // Invalidate in-flight syncs and ignore the project in later ones until the delete settles
+    beginWrite([id], true);
+    fetchSeqRef.current++;
     setProjects((prev) => prev.filter((p) => p.id !== id));
     setTasks((prev) => prev.filter((t) => t.project_id !== id));
 
     if (isSupabaseConfigured && supabase && user) {
-      supabase
-        .from('projects')
-        .delete()
-        .eq('id', id)
-        .eq('user_id', user.id)
-        .then(({ error }) => {
-          if (error) console.error('Supabase projects delete error:', error);
-        });
+      const client = supabase;
+      const userId = user.id;
+      void (async () => {
+        let ok = false;
+        try {
+          const { error } = await client.from('projects').delete().eq('id', id).eq('user_id', userId);
+          ok = !error;
+          if (error) {
+            console.error('Supabase projects delete error:', error);
+            showToast("Couldn't delete the project.", 'error');
+          }
+        } catch (err) {
+          console.error('Supabase projects delete error:', err);
+        } finally {
+          endWrite([id], ok);
+          if (!ok) void fetchSupabaseData();
+        }
+      })();
+    } else {
+      endWrite([id], true);
     }
   };
 
