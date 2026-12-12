@@ -1,10 +1,12 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   ListTodo,
   Calendar,
   FolderKanban,
   Users,
   RefreshCw,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useTranslation } from '../../context/LanguageContext';
@@ -13,6 +15,16 @@ import { NavigationModule } from '../../types';
 export const Sidebar: React.FC = () => {
   const { activeModule, setActiveModule, tasks, projects, clients, isDataLoading, refreshData } = useApp();
   const { t } = useTranslation();
+  const [collapsed, setCollapsed] = useState(
+    () => localStorage.getItem('sidebarCollapsed') === 'true'
+  );
+
+  const toggleCollapsed = () => {
+    setCollapsed((prev) => {
+      localStorage.setItem('sidebarCollapsed', String(!prev));
+      return !prev;
+    });
+  };
 
   const pendingTasksCount = tasks.filter((t) => t.status !== 'completed').length;
   const pendingAgendaCount = tasks.filter(
@@ -72,18 +84,25 @@ export const Sidebar: React.FC = () => {
   ];
 
   return (
-    <aside className="w-64 shrink-0 border-r border-zinc-850 bg-zinc-950 p-3 sm:p-3.5 hidden md:flex md:flex-col justify-between h-full overflow-hidden select-none">
+    <aside className={`${collapsed ? 'w-16' : 'w-64'} transition-[width] duration-200 shrink-0 border-r border-zinc-850 bg-zinc-950 p-3 sm:p-3.5 hidden md:flex md:flex-col justify-between h-full overflow-hidden select-none`}>
       {/* Top Workspace Navigation */}
       <div className="space-y-4">
         <div>
-          <div className="flex items-center justify-between px-3 mb-2.5">
-            <span className="text-[10px] font-mono text-zinc-500 uppercase tracking-widest font-semibold">
-              {t.common.overview}
-            </span>
-            <span className="flex h-1.5 w-1.5 relative">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60" />
-              <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-500" />
-            </span>
+          <div className={`flex items-center mb-2.5 ${collapsed ? 'justify-center' : 'justify-between px-3'}`}>
+            {!collapsed && (
+              <span className="text-[10px] font-mono text-zinc-500 uppercase tracking-widest font-semibold">
+                {t.common.overview}
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={toggleCollapsed}
+              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              className="p-1 rounded text-zinc-500 hover:text-zinc-200 hover:bg-zinc-900/60 transition-colors"
+            >
+              {collapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
+            </button>
           </div>
 
           <nav className="space-y-1">
@@ -96,7 +115,8 @@ export const Sidebar: React.FC = () => {
                   key={item.id}
                   type="button"
                   onClick={() => setActiveModule(item.id)}
-                  className={`group relative w-full flex items-center justify-between pl-3 pr-2.5 py-2 rounded text-xs transition-all duration-150 active:scale-[0.98] overflow-hidden ${
+                  title={collapsed ? item.label : undefined}
+                  className={`group relative w-full flex items-center ${collapsed ? 'justify-center px-0' : 'justify-between pl-3 pr-2.5'} py-2 rounded text-xs transition-all duration-150 active:scale-[0.98] overflow-hidden ${
                     isActive
                       ? `${item.activeBg} font-medium shadow-sm`
                       : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900/60 hover:translate-x-0.5'
@@ -117,10 +137,10 @@ export const Sidebar: React.FC = () => {
                         isActive ? item.color : `text-zinc-500 ${item.hoverColor}`
                       }`}
                     />
-                    <span className="font-mono">{item.label}</span>
+                    {!collapsed && <span className="font-mono">{item.label}</span>}
                   </div>
 
-                  {typeof item.count === 'number' && (
+                  {!collapsed && typeof item.count === 'number' && (
                     <span
                       className={`font-mono text-[10px] px-1.5 py-0.5 rounded transition-all duration-150 ${
                         isActive
@@ -140,6 +160,19 @@ export const Sidebar: React.FC = () => {
 
       {/* Bottom Section: Legal Links & Status */}
       <div className="mt-auto pt-3 space-y-2 shrink-0 border-t border-zinc-900">
+        {collapsed ? (
+          <div className="flex justify-center">
+            <button
+              type="button"
+              onClick={() => refreshData()}
+              disabled={isDataLoading}
+              title="Click to sync workspace"
+              className="p-1 text-zinc-500 hover:text-zinc-300 transition-colors"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isDataLoading ? 'animate-spin text-amber-400' : ''}`} />
+            </button>
+          </div>
+        ) : (
         <div className="px-2 space-y-2">
           <div className="flex items-center gap-3 text-[11px] font-mono text-zinc-600">
             <button
@@ -188,6 +221,7 @@ export const Sidebar: React.FC = () => {
             </button>
           </div>
         </div>
+        )}
       </div>
     </aside>
   );
